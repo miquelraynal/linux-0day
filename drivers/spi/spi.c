@@ -184,6 +184,7 @@ SPI_STATISTICS_SHOW(spi_async);
 SPI_STATISTICS_SHOW(bytes);
 SPI_STATISTICS_SHOW(bytes_rx);
 SPI_STATISTICS_SHOW(bytes_tx);
+SPI_STATISTICS_SHOW(dummy_cycles);
 
 #define SPI_STATISTICS_TRANSFER_BYTES_HISTO(index, number)		\
 	SPI_STATISTICS_SHOW_NAME(transfer_bytes_histo##index,		\
@@ -230,6 +231,7 @@ static struct attribute *spi_device_statistics_attrs[] = {
 	&dev_attr_spi_device_bytes.attr,
 	&dev_attr_spi_device_bytes_rx.attr,
 	&dev_attr_spi_device_bytes_tx.attr,
+	&dev_attr_spi_device_dummy_cycles.attr,
 	&dev_attr_spi_device_transfer_bytes_histo0.attr,
 	&dev_attr_spi_device_transfer_bytes_histo1.attr,
 	&dev_attr_spi_device_transfer_bytes_histo2.attr,
@@ -273,6 +275,7 @@ static struct attribute *spi_controller_statistics_attrs[] = {
 	&dev_attr_spi_controller_bytes.attr,
 	&dev_attr_spi_controller_bytes_rx.attr,
 	&dev_attr_spi_controller_bytes_tx.attr,
+	&dev_attr_spi_controller_dummy_cycles.attr,
 	&dev_attr_spi_controller_transfer_bytes_histo0.attr,
 	&dev_attr_spi_controller_transfer_bytes_histo1.attr,
 	&dev_attr_spi_controller_transfer_bytes_histo2.attr,

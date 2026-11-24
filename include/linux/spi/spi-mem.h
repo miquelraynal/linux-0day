@@ -11,6 +11,7 @@
 #ifndef __LINUX_SPI_MEM_H
 #define __LINUX_SPI_MEM_H
 
+#include <linux/math.h>
 #include <linux/spi/spi.h>
 
 #define SPI_MEM_OP_CMD(__opcode, __buswidth)			\
@@ -73,6 +74,17 @@
 	{							\
 		.nbytes = __nbytes,				\
 		.buswidth = __buswidth,				\
+	}
+
+#define SPI_MEM_OP_DUMMY_CYCLES(__ncycles)			\
+	{							\
+		.ncycles = __ncycles,				\
+	}
+
+#define SPI_MEM_OP_MODE_CYCLES(__nmodecycles, __ncycles)	\
+	{							\
+		.nmodecycles = __nmodecycles,			\
+		.ncycles = __ncycles,				\
 	}
 
 #define SPI_MEM_DTR_OP_DUMMY(__nbytes, __buswidth)		\
@@ -154,10 +166,18 @@ enum spi_mem_data_dir {
  *	      address value, so users should make sure the value fits in the
  *	      assigned number of bytes.
  * @dummy: data for dummy operation
- * @dummy.nbytes: number of dummy bytes to send after an opcode or address. Can
- *		  be zero if the operation does not require dummy bytes
- * @dummy.buswidth: number of IO lanes used to transmit the dummy bytes
- * @dummy.dtr: whether the dummy bytes should be sent in DTR mode or not
+ * @dummy.nmodecycles: number of full clock cycles driving zeroes after the
+ *		       address and before the dummy cycles, at the address bus
+ *		       width and transfer rate.
+ * @dummy.ncycles: number of dummy clock cycles to insert after an opcode or
+ *		   address. Can be zero if the operation does not require
+ *		   dummy cycles. Mutually exclusive with @dummy.nbytes.
+ * @dummy.nbytes: transitional legacy number of dummy bytes to send after an
+ *		  opcode or address. Mutually exclusive with @dummy.ncycles.
+ * @dummy.buswidth: transitional legacy number of IO lanes used during the
+ *		    dummy byte phase; only valid with @dummy.nbytes.
+ * @dummy.dtr: transitional legacy DTR setting for the dummy byte phase; only
+ *	       valid with @dummy.nbytes.
  * @data: the data attributes
  * @data.buswidth: number of IO lanes used to send/receive the data
  * @data.dtr: whether the data should be sent in DTR mode or not
@@ -192,6 +212,8 @@ struct spi_mem_op {
 	} addr;
 
 	struct {
+		u8 ncycles;
+		u8 nmodecycles;
 		u8 nbytes;
 		u8 buswidth;
 		u8 dtr : 1;
@@ -224,6 +246,15 @@ struct spi_mem_op {
 		.data = __data,					\
 		__VA_ARGS__					\
 	}
+
+bool spi_mem_op_is_dtr(const struct spi_mem_op *op);
+bool spi_mem_op_is_full_dtr(const struct spi_mem_op *op);
+bool spi_mem_op_is_full_str(const struct spi_mem_op *op);
+bool spi_mem_op_uses_mixed_dtr(const struct spi_mem_op *op);
+u8 spi_mem_compat_dummy_buswidth(const struct spi_mem_op *op);
+bool spi_mem_compat_dummy_dtr(const struct spi_mem_op *op);
+int spi_mem_compat_dummy_nbytes(const struct spi_mem_op *op);
+int spi_mem_compat_data_dummy_nbytes(const struct spi_mem_op *op);
 
 /**
  * struct spi_mem_dirmap_info - Direct mapping information
@@ -399,6 +430,11 @@ struct spi_controller_mem_ops {
  * @panic_write: Set to true if the controller driver supports writing to a
  *               connected NAND/NOR memory in a kernel panic context
  * @dqs: The controller can use the DQS signal provided by the memory
+ * @mode_cycles: The controller can drive mode bits separately from dummy cycles
+ * @dummy_cycles: Transitional capability for controllers that program exact
+ *                dummy clock cycles. The core converts legacy @dummy.nbytes
+ *                for them, and converts @dummy.ncycles to whole dummy bytes
+ *                for controllers without this capability.
  */
 struct spi_controller_mem_caps {
 	bool dtr;
@@ -409,10 +445,14 @@ struct spi_controller_mem_caps {
 	bool no_cs_assertion;
 	bool panic_write;
 	bool dqs;
+	bool mode_cycles;
+	bool dummy_cycles;
 };
 
 #define spi_mem_controller_is_capable(ctlr, cap)	\
 	((ctlr)->mem_caps && (ctlr)->mem_caps->cap)
+
+bool spi_mem_supports_mode_cycles(struct spi_mem *mem);
 
 /**
  * struct spi_mem_driver - SPI memory driver
@@ -482,7 +522,7 @@ bool spi_mem_supports_op(struct spi_mem *mem,
 			 const struct spi_mem_op *op);
 
 int spi_mem_exec_op(struct spi_mem *mem,
-		    const struct spi_mem_op *op);
+		    const struct spi_mem_op *ro_op);
 
 const char *spi_mem_get_name(struct spi_mem *mem);
 

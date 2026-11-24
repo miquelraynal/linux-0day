@@ -64,6 +64,7 @@ extern const struct bus_type spi_bus_type;
  * @bytes:         number of bytes transferred to/from device
  * @bytes_tx:      number of bytes sent to device
  * @bytes_rx:      number of bytes received from device
+ * @dummy_cycles:  number of dummy clock cycles requested by memory operations
  *
  * @transfer_bytes_histo:
  *                 transfer bytes histogram
@@ -87,6 +88,7 @@ struct spi_statistics {
 	u64_stats_t		bytes;
 	u64_stats_t		bytes_rx;
 	u64_stats_t		bytes_tx;
+	u64_stats_t		dummy_cycles;
 
 #define SPI_STATISTICS_HISTO_SIZE 17
 	u64_stats_t	transfer_bytes_histo[SPI_STATISTICS_HISTO_SIZE];
