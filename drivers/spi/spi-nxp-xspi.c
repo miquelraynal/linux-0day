@@ -392,9 +392,6 @@ static bool nxp_xspi_supports_op(struct spi_mem *mem,
 	if (op->addr.nbytes)
 		ret |= nxp_xspi_check_buswidth(xspi, op->addr.buswidth);
 
-	if (op->dummy.nbytes)
-		ret |= nxp_xspi_check_buswidth(xspi, op->dummy.buswidth);
-
 	if (op->data.nbytes)
 		ret |= nxp_xspi_check_buswidth(xspi, op->data.buswidth);
 
@@ -408,8 +405,11 @@ static bool nxp_xspi_supports_op(struct spi_mem *mem,
 		return false;
 
 	/* Max 64 dummy clock cycles supported */
-	if (op->dummy.buswidth &&
-	    (op->dummy.nbytes * 8 / op->dummy.buswidth > 64))
+	if (op->dummy.ncycles > 64)
+		return false;
+
+	/* LUT limitations impose using the data bus width for the dummy phase */
+	if (op->dummy.ncycles && !op->data.buswidth)
 		return false;
 
 	if (needs_ip_only(xspi) && op->data.dir == SPI_MEM_DATA_IN &&
@@ -452,13 +452,11 @@ static void nxp_xspi_prepare_lut(struct nxp_xspi *xspi,
 		lutidx++;
 	}
 
-	/* Dummy bytes, if needed */
-	if (op->dummy.nbytes) {
+	/* Dummy cycles, if needed */
+	if (op->dummy.ncycles) {
 		lutval[lutidx / 2] |= LUT_DEF(lutidx, LUT_DUMMY,
 					      LUT_PAD(op->data.buswidth),
-					      op->dummy.nbytes * 8 /
-						/* need distinguish ddr mode */
-					      op->dummy.buswidth / (op->dummy.dtr ? 2 : 1));
+					      op->dummy.ncycles);
 		lutidx++;
 	}
 
@@ -1306,6 +1304,7 @@ static const struct spi_controller_mem_caps nxp_xspi_mem_caps = {
 	.dtr = true,
 	.per_op_freq = true,
 	.swap16 = true,
+	.dummy_cycles = true,
 };
 
 static void nxp_xspi_cleanup(void *data)
