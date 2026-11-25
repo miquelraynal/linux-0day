@@ -172,6 +172,7 @@ bool spi_mem_default_supports_op(struct spi_mem *mem,
 	struct spi_controller *ctlr = mem->spi->controller;
 	bool op_is_dtr =
 		op->cmd.dtr || op->addr.dtr || op->dummy.dtr || op->data.dtr;
+	bool op_is_odtr = op->cmd.dtr && op->cmd.buswidth == 8;
 
 	if (op_is_dtr) {
 		if (!spi_mem_controller_is_capable(ctlr, dtr) && !ctlr->dtr_caps)
@@ -179,23 +180,20 @@ bool spi_mem_default_supports_op(struct spi_mem *mem,
 
 		if (op->data.swap16 && !spi_mem_controller_is_capable(ctlr, swap16))
 			return false;
+	}
 
-		/* Extra 8D-8D-8D limitations */
-		if (op->cmd.dtr && op->cmd.buswidth == 8) {
-			if (op->cmd.nbytes != 2)
-				return false;
+	/* Command phase is single byte, except in ODTR mode where it is two */
+	if ((!op_is_odtr && op->cmd.nbytes != 1) ||
+	    (op_is_odtr && op->cmd.nbytes != 2))
+		return false;
 
-			if ((op->addr.nbytes % 2) ||
-			    (op->dummy.nbytes % 2) ||
-			    (op->data.nbytes % 2)) {
-				dev_err(&ctlr->dev,
-					"Odd byte numbers not allowed in octal DTR operations\n");
-				return false;
-			}
-		}
-	} else {
-		if (op->cmd.nbytes != 1)
-			return false;
+	/* ODTR phases shall carry even byte numbers */
+	if ((op->addr.dtr && op->addr.buswidth == 8 && op->addr.nbytes % 2) ||
+	    (op->dummy.dtr && op->dummy.buswidth == 8 && op->dummy.nbytes % 2) ||
+	    (op->data.dtr && op->data.buswidth == 8 && op->data.nbytes % 2)) {
+		dev_err(&ctlr->dev,
+			"Odd byte numbers not allowed in octal DTR phases\n");
+		return false;
 	}
 
 	if (op->data.ecc) {
