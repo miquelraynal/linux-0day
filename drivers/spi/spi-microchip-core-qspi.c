@@ -8,6 +8,7 @@
  *
  */
 
+#include <linux/bitfield.h>
 #include <linux/clk.h>
 #include <linux/err.h>
 #include <linux/init.h>
@@ -554,6 +555,9 @@ error:
 static bool mchp_coreqspi_supports_op(struct spi_mem *mem, const struct spi_mem_op *op)
 {
 	if (!spi_mem_default_supports_op(mem, op))
+		return false;
+
+	if (op->dummy.ncycles > FIELD_MAX(FRAMES_IDLE_MASK))
 		return false;
 
 	if ((op->data.buswidth == 4 || op->data.buswidth == 2) &&
