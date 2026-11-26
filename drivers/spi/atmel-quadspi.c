@@ -480,6 +480,16 @@ static int atmel_qspi_sama7g5_find_mode(const struct spi_mem_op *op)
 	return -EOPNOTSUPP;
 }
 
+static u32 atmel_qspi_legacy_dummy_cycles(const struct spi_mem_op *op)
+{
+	u32 cycles = op->dummy.ncycles;
+
+	if (op->addr.nbytes == 2 && cycles >= 8 / op->addr.buswidth)
+		cycles -= 8 / op->addr.buswidth;
+
+	return cycles;
+}
+
 static bool atmel_qspi_supports_op(struct spi_mem *mem,
 				   const struct spi_mem_op *op)
 {
@@ -491,6 +501,9 @@ static bool atmel_qspi_supports_op(struct spi_mem *mem,
 		return false;
 
 	if (aq->caps->octal) {
+		if (op->dummy.ncycles > FIELD_MAX(QSPI_IFR_NBDUM_MASK))
+			return false;
+
 		if (atmel_qspi_sama7g5_find_mode(op) < 0)
 			return false;
 		else
@@ -503,6 +516,9 @@ static bool atmel_qspi_supports_op(struct spi_mem *mem,
 	/* special case not supported by hardware */
 	if (op->addr.nbytes == 2 && op->cmd.buswidth != op->addr.buswidth &&
 	    op->dummy.ncycles < 8 / op->addr.buswidth)
+		return false;
+
+	if (atmel_qspi_legacy_dummy_cycles(op) > FIELD_MAX(QSPI_IFR_NBDUM_MASK))
 		return false;
 
 	return true;
@@ -543,7 +559,7 @@ static int atmel_qspi_set_cfg(struct atmel_qspi *aq,
 		return mode;
 	ifr |= atmel_qspi_modes[mode].config;
 
-	dummy_cycles = op->dummy.ncycles;
+	dummy_cycles = atmel_qspi_legacy_dummy_cycles(op);
 
 	/*
 	 * The controller allows 24 and 32-bit addressing while NAND-flash
@@ -567,7 +583,7 @@ static int atmel_qspi_set_cfg(struct atmel_qspi *aq,
 			icr |= QSPI_ICR_OPT(op->addr.val & 0xff);
 			break;
 		case 2:
-			if (dummy_cycles < 8 / op->addr.buswidth) {
+			if (op->dummy.ncycles < 8 / op->addr.buswidth) {
 				ifr &= ~QSPI_IFR_INSTEN;
 				ifr |= QSPI_IFR_ADDREN;
 				iar = (op->cmd.opcode << 16) |
@@ -575,7 +591,6 @@ static int atmel_qspi_set_cfg(struct atmel_qspi *aq,
 			} else {
 				ifr |= QSPI_IFR_ADDREN;
 				iar = (op->addr.val << 8) & 0xffffff;
-				dummy_cycles -= 8 / op->addr.buswidth;
 			}
 			break;
 		case 3:
