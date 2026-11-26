@@ -502,7 +502,7 @@ static bool atmel_qspi_supports_op(struct spi_mem *mem,
 
 	/* special case not supported by hardware */
 	if (op->addr.nbytes == 2 && op->cmd.buswidth != op->addr.buswidth &&
-	    op->dummy.nbytes == 0)
+	    op->dummy.ncycles < 8 / op->addr.buswidth)
 		return false;
 
 	return true;
@@ -531,7 +531,7 @@ static int atmel_qspi_set_cfg(struct atmel_qspi *aq,
 			      const struct spi_mem_op *op, u32 *offset)
 {
 	u32 iar, icr, ifr;
-	u32 dummy_cycles = 0;
+	u32 dummy_cycles;
 	int mode;
 
 	iar = 0;
@@ -543,20 +543,20 @@ static int atmel_qspi_set_cfg(struct atmel_qspi *aq,
 		return mode;
 	ifr |= atmel_qspi_modes[mode].config;
 
-	if (op->dummy.nbytes)
-		dummy_cycles = op->dummy.nbytes * 8 / op->dummy.buswidth;
+	dummy_cycles = op->dummy.ncycles;
 
 	/*
 	 * The controller allows 24 and 32-bit addressing while NAND-flash
 	 * requires 16-bit long. Handling 8-bit long addresses is done using
 	 * the option field. For the 16-bit addresses, the workaround depends
-	 * of the number of requested dummy bits. If there are 8 or more dummy
-	 * cycles, the address is shifted and sent with the first dummy byte.
-	 * Otherwise opcode is disabled and the first byte of the address
-	 * contains the command opcode (works only if the opcode and address
-	 * use the same buswidth). The limitation is when the 16-bit address is
-	 * used without enough dummy cycles and the opcode is using a different
-	 * buswidth than the address.
+	 * on the number of requested dummy cycles. If at least one byte worth
+	 * of dummy cycles at the address buswidth is requested, the address
+	 * is shifted and sent with the first dummy byte. Otherwise opcode is
+	 * disabled and the first byte of the address contains the command
+	 * opcode (works only if the opcode and address use the same buswidth).
+	 * The limitation is when the 16-bit address is used without enough
+	 * dummy cycles and the opcode is using a different buswidth than the
+	 * address.
 	 */
 	if (op->addr.buswidth) {
 		switch (op->addr.nbytes) {
@@ -706,14 +706,8 @@ static int atmel_qspi_sama7g5_set_cfg(struct atmel_qspi *aq,
 		return mode;
 	ifr |= atmel_qspi_sama7g5_modes[mode].config;
 
-	if (op->dummy.buswidth && op->dummy.nbytes) {
-		if (op->addr.dtr && op->dummy.dtr && op->data.dtr)
-			ifr |= QSPI_IFR_NBDUM(op->dummy.nbytes * 8 /
-					      (2 * op->dummy.buswidth));
-		else
-			ifr |= QSPI_IFR_NBDUM(op->dummy.nbytes * 8 /
-					      op->dummy.buswidth);
-	}
+	if (op->dummy.ncycles)
+		ifr |= QSPI_IFR_NBDUM(op->dummy.ncycles);
 
 	if (op->addr.nbytes) {
 		ifr |= FIELD_PREP(QSPI_IFR_ADDRL_SAMA7G5, op->addr.nbytes - 1) |
@@ -721,7 +715,7 @@ static int atmel_qspi_sama7g5_set_cfg(struct atmel_qspi *aq,
 		iar = FIELD_PREP(QSPI_IAR_ADDR, op->addr.val);
 	}
 
-	if (op->addr.dtr && op->dummy.dtr && op->data.dtr) {
+	if (op->addr.dtr && op->data.dtr) {
 		ifr |= QSPI_IFR_DDREN;
 		if (op->cmd.dtr)
 			ifr |= QSPI_IFR_DDRCMDEN;
@@ -987,6 +981,10 @@ static const struct spi_controller_mem_ops atmel_qspi_mem_ops = {
 	.supports_op = atmel_qspi_supports_op,
 	.exec_op = atmel_qspi_exec_op,
 	.get_name = atmel_qspi_get_name
+};
+
+static const struct spi_controller_mem_caps atmel_qspi_mem_caps = {
+	.dummy_cycles = true,
 };
 
 static int atmel_qspi_set_pad_calibration(struct atmel_qspi *aq)
@@ -1440,6 +1438,7 @@ static int atmel_qspi_probe(struct platform_device *pdev)
 	ctrl->set_cs_timing = atmel_qspi_set_cs_timing;
 	ctrl->bus_num = -1;
 	ctrl->mem_ops = &atmel_qspi_mem_ops;
+	ctrl->mem_caps = &atmel_qspi_mem_caps;
 	ctrl->num_chipselect = 1;
 	platform_set_drvdata(pdev, ctrl);
 
