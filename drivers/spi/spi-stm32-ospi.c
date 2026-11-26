@@ -468,6 +468,9 @@ static int stm32_ospi_send(struct spi_device *spi, const struct spi_mem_op *op)
 	int timeout, err = 0, err_poll_status = 0;
 	u8 cs = spi->chip_select[ffs(spi->cs_index_mask) - 1];
 
+	if (op->dummy.ncycles > FIELD_MAX(TCR_DCYC_MASK))
+		return -EOPNOTSUPP;
+
 	cr = readl_relaxed(ospi->regs_base + OSPI_CR);
 	FIELD_MODIFY(CR_CSSEL, &cr, cs);
 
@@ -688,7 +691,14 @@ static int stm32_ospi_transfer_one_message(struct spi_controller *ctrl,
 		 * transfer in order to take into account OSPI block constraint
 		 */
 		if (transfer->dummy_data) {
-			op.dummy.ncycles = transfer->len * 8 / transfer->tx_nbits;
+			u32 ncycles = transfer->len * 8 / transfer->tx_nbits;
+
+			if (ncycles > FIELD_MAX(TCR_DCYC_MASK)) {
+				ret = -EINVAL;
+				goto end_of_transfer;
+			}
+
+			op.dummy.ncycles = ncycles;
 			dummy_bytes = transfer->len;
 
 			/* If happens, means that message is not correctly built */
@@ -770,11 +780,17 @@ static int stm32_ospi_setup(struct spi_device *spi)
 	return 0;
 }
 
-/*
- * No special host constraint, so use default spi_mem_default_supports_op
- * to check supported mode.
- */
+static bool stm32_ospi_supports_op(struct spi_mem *mem,
+				   const struct spi_mem_op *op)
+{
+	if (op->dummy.ncycles > FIELD_MAX(TCR_DCYC_MASK))
+		return false;
+
+	return spi_mem_default_supports_op(mem, op);
+}
+
 static const struct spi_controller_mem_ops stm32_ospi_mem_ops = {
+	.supports_op	= stm32_ospi_supports_op,
 	.exec_op	= stm32_ospi_exec_op,
 	.dirmap_create	= stm32_ospi_dirmap_create,
 	.dirmap_read	= stm32_ospi_dirmap_read,
