@@ -372,6 +372,9 @@ static int stm32_qspi_send(struct spi_device *spi, const struct spi_mem_op *op)
 	u32 ccr, cr;
 	int timeout, err = 0, err_poll_status = 0;
 
+	if (op->dummy.ncycles > FIELD_MAX(CCR_DCYC_MASK))
+		return -EOPNOTSUPP;
+
 	cr = readl_relaxed(qspi->io_base + QSPI_CR);
 	FIELD_MODIFY(CR_PRESC_MASK, &cr, flash->presc);
 	FIELD_MODIFY(CR_FSEL, &cr, flash->cs);
@@ -590,7 +593,14 @@ static int stm32_qspi_transfer_one_message(struct spi_controller *ctrl,
 		 * transfer in order to take into account QSPI block constraint
 		 */
 		if (transfer->dummy_data) {
-			op.dummy.ncycles = transfer->len * 8 / transfer->tx_nbits;
+			u32 ncycles = transfer->len * 8 / transfer->tx_nbits;
+
+			if (ncycles > FIELD_MAX(CCR_DCYC_MASK)) {
+				ret = -EINVAL;
+				goto end_of_transfer;
+			}
+
+			op.dummy.ncycles = ncycles;
 			dummy_bytes = transfer->len;
 
 			/* if happens, means that message is not correctly built */
@@ -759,11 +769,17 @@ static void stm32_qspi_dma_free(struct stm32_qspi *qspi)
 		dma_release_channel(qspi->dma_chrx);
 }
 
-/*
- * no special host constraint, so use default spi_mem_default_supports_op
- * to check supported mode.
- */
+static bool stm32_qspi_supports_op(struct spi_mem *mem,
+				   const struct spi_mem_op *op)
+{
+	if (op->dummy.ncycles > FIELD_MAX(CCR_DCYC_MASK))
+		return false;
+
+	return spi_mem_default_supports_op(mem, op);
+}
+
 static const struct spi_controller_mem_ops stm32_qspi_mem_ops = {
+	.supports_op	= stm32_qspi_supports_op,
 	.exec_op	= stm32_qspi_exec_op,
 	.dirmap_create	= stm32_qspi_dirmap_create,
 	.dirmap_read	= stm32_qspi_dirmap_read,
