@@ -189,7 +189,7 @@ bool spi_mem_default_supports_op(struct spi_mem *mem,
 			    (op->dummy.nbytes % 2) ||
 			    (op->data.nbytes % 2)) {
 				dev_err(&ctlr->dev,
-					"Even byte numbers not allowed in octal DTR operations\n");
+					"Odd byte numbers not allowed in octal DTR operations\n");
 				return false;
 			}
 		}
