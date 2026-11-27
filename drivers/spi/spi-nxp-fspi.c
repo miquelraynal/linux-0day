@@ -538,13 +538,20 @@ static bool nxp_fspi_supports_op(struct spi_mem *mem,
 	struct nxp_fspi *f = spi_controller_get_devdata(mem->spi->controller);
 	int ret;
 
+	/*
+	 * The controller only supports a single DTR mode: 8D-8D-8D.
+	 * Reject operations mixing DTR and SDR phases.
+	 */
+	if (spi_mem_op_is_full_dtr(op) && op->cmd.buswidth != 8)
+		return false;
+
+	if (spi_mem_op_uses_mixed_dtr(op))
+		return false;
+
 	ret = nxp_fspi_check_buswidth(f, op->cmd.buswidth);
 
 	if (op->addr.nbytes)
 		ret |= nxp_fspi_check_buswidth(f, op->addr.buswidth);
-
-	if (op->dummy.nbytes)
-		ret |= nxp_fspi_check_buswidth(f, op->dummy.buswidth);
 
 	if (op->data.nbytes)
 		ret |= nxp_fspi_check_buswidth(f, op->data.buswidth);
@@ -566,9 +573,15 @@ static bool nxp_fspi_supports_op(struct spi_mem *mem,
 	if (op->addr.val >= f->memmap_phy_size)
 		return false;
 
-	/* Max 64 dummy clock cycles supported */
-	if (op->dummy.buswidth &&
-	    (op->dummy.nbytes * 8 / op->dummy.buswidth > 64))
+	/*
+	 * The LUT dummy operand is doubled in DTR mode and is limited to 64,
+	 * which allows at most 64 SDR cycles or 32 DTR cycles.
+	 */
+	if (op->dummy.ncycles * (op->cmd.dtr ? 2 : 1) > 64)
+		return false;
+
+	/* LUT limitations impose using the data bus width for the dummy phase */
+	if (op->dummy.ncycles && !op->data.buswidth)
 		return false;
 
 	/* Max data length, check controller limits and alignment */
@@ -630,6 +643,7 @@ static void nxp_fspi_prepare_lut(struct nxp_fspi *f,
 	int lutidx = 1, i;
 	u32 lut_offset = (f->devtype_data->lut_num - 1) * 4 * 4;
 	u32 target_lut_reg;
+	bool dtr = op->cmd.dtr;
 
 	/* cmd */
 	if (op->cmd.dtr) {
@@ -652,16 +666,16 @@ static void nxp_fspi_prepare_lut(struct nxp_fspi *f,
 		lutidx++;
 	}
 
-	/* dummy bytes, if needed */
-	if (op->dummy.nbytes) {
-		lutval[lutidx / 2] |= LUT_DEF(lutidx, op->dummy.dtr ? LUT_DUMMY_DDR : LUT_DUMMY,
+	/* dummy cycles, if needed */
+	if (op->dummy.ncycles) {
+		lutval[lutidx / 2] |= LUT_DEF(lutidx,
+					      dtr ? LUT_DUMMY_DDR : LUT_DUMMY,
 		/*
 		 * Due to FlexSPI controller limitation number of PAD for dummy
 		 * buswidth needs to be programmed as equal to data buswidth.
 		 */
 					      LUT_PAD(op->data.buswidth),
-					      op->dummy.nbytes * 8 /
-					      op->dummy.buswidth);
+					      op->dummy.ncycles * (dtr ? 2 : 1));
 		lutidx++;
 	}
 
@@ -863,7 +877,7 @@ static int nxp_fspi_select_mem(struct nxp_fspi *f, struct spi_device *spi,
 			       const struct spi_mem_op *op)
 {
 	/* flexspi only support one DTR mode: 8D-8D-8D */
-	bool op_is_dtr = op->cmd.dtr && op->addr.dtr && op->dummy.dtr && op->data.dtr;
+	bool op_is_dtr = spi_mem_op_is_full_dtr(op);
 	unsigned long rate = op->max_freq;
 	int ret;
 	uint64_t size_kb;
@@ -1372,11 +1386,13 @@ static const struct spi_controller_mem_caps nxp_fspi_mem_caps = {
 	.dtr = true,
 	.swap16 = false,
 	.per_op_freq = true,
+	.dummy_cycles = true,
 };
 
 static const struct spi_controller_mem_caps nxp_fspi_mem_caps_disable_dtr = {
 	.dtr = false,
 	.per_op_freq = true,
+	.dummy_cycles = true,
 };
 
 static void nxp_fspi_cleanup(void *data)
