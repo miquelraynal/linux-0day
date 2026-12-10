@@ -172,17 +172,18 @@ static bool hisi_sfc_v3xx_supports_op(struct spi_mem *mem,
 {
 	struct spi_device *spi = mem->spi;
 	struct hisi_sfc_v3xx_host *host;
+	int dummy_bytes = spi_mem_compat_dummy_nbytes(op);
 
 	host = spi_controller_get_devdata(spi->controller);
 
-	if (op->data.buswidth > 4 || op->dummy.buswidth > 4 ||
-	    op->addr.buswidth > 4 || op->cmd.buswidth > 4)
+	if (op->data.buswidth > 4 || op->addr.buswidth > 4 ||
+	    op->cmd.buswidth > 4)
 		return false;
 
 	if (op->addr.nbytes != host->address_mode && op->addr.nbytes)
 		return false;
 
-	if (op->dummy.nbytes && op->dummy.buswidth != op->addr.buswidth)
+	if (dummy_bytes < 0)
 		return false;
 
 	return spi_mem_default_supports_op(mem, op);
@@ -277,6 +278,7 @@ static int hisi_sfc_v3xx_start_bus(struct hisi_sfc_v3xx_host *host,
 				   u8 chip_select)
 {
 	int len = op->data.nbytes, buswidth_mode;
+	int dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
 	u32 config = 0;
 
 	if (op->addr.nbytes)
@@ -304,7 +306,7 @@ static int hisi_sfc_v3xx_start_bus(struct hisi_sfc_v3xx_host *host,
 	if (op->data.dir == SPI_MEM_DATA_IN)
 		config |= HISI_SFC_V3XX_CMD_CFG_RW_MSK;
 
-	config |= op->dummy.nbytes << HISI_SFC_V3XX_CMD_CFG_DUMMY_CNT_OFF |
+	config |= dummy_nbytes << HISI_SFC_V3XX_CMD_CFG_DUMMY_CNT_OFF |
 		  chip_select << HISI_SFC_V3XX_CMD_CFG_CS_SEL_OFF |
 		  HISI_SFC_V3XX_CMD_CFG_START_MSK;
 
@@ -369,6 +371,10 @@ static int hisi_sfc_v3xx_exec_op(struct spi_mem *mem,
 
 	return hisi_sfc_v3xx_generic_exec_op(host, op, chip_select);
 }
+
+static const struct spi_controller_mem_caps hisi_sfc_v3xx_mem_caps = {
+	.dummy_cycles = true,
+};
 
 static const struct spi_controller_mem_ops hisi_sfc_v3xx_mem_ops = {
 	.adjust_op_size = hisi_sfc_v3xx_adjust_op_size,
@@ -477,6 +483,7 @@ static int hisi_sfc_v3xx_probe(struct platform_device *pdev)
 	ctlr->bus_num = -1;
 	ctlr->num_chipselect = 1;
 	ctlr->mem_ops = &hisi_sfc_v3xx_mem_ops;
+	ctlr->mem_caps = &hisi_sfc_v3xx_mem_caps;
 
 	/*
 	 * The address mode of the controller is either 3 or 4,
