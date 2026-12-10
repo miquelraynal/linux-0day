@@ -186,6 +186,7 @@ static void atcspi_set_trans_ctl(struct atcspi_dev *spi,
 				 const struct spi_mem_op *op)
 {
 	unsigned int tc = 0;
+	int dummy_nbytes = spi_mem_compat_data_dummy_nbytes(op);
 
 	if (op->cmd.nbytes)
 		tc |= TRANS_CMD_EN;
@@ -204,9 +205,9 @@ static void atcspi_set_trans_ctl(struct atcspi_dev *spi,
 		tc |= TRANS_DUAL_QUAD(width_code);
 
 		if (op->data.dir == SPI_MEM_DATA_IN) {
-			if (op->dummy.nbytes)
+			if (dummy_nbytes)
 				tc |= TRANS_MODE_DMY_READ |
-				      TRANS_DUMMY_CNT(op->dummy.nbytes);
+				      TRANS_DUMMY_CNT(dummy_nbytes);
 			else
 				tc |= TRANS_MODE_R_ONLY;
 			tc |= TRANS_RD_TRANS_CNT(op->data.nbytes);
@@ -398,14 +399,20 @@ exec_mem_exit:
 static bool atcspi_mem_supports_op(struct spi_mem *mem,
 				   const struct spi_mem_op *op)
 {
+	int dummy_nbytes = spi_mem_compat_data_dummy_nbytes(op);
+
 	if (!spi_mem_default_supports_op(mem, op))
 		return false;
 
-	if (op->dummy.nbytes && op->dummy.buswidth != op->data.buswidth)
+	if (dummy_nbytes < 0)
 		return false;
 
 	return true;
 }
+
+static const struct spi_controller_mem_caps atcspi_mem_caps = {
+	.dummy_cycles = true,
+};
 
 static const struct spi_controller_mem_ops atcspi_mem_ops = {
 	.supports_op = atcspi_mem_supports_op,
@@ -551,6 +558,7 @@ static void atcspi_init_controller(struct platform_device *pdev,
 	host->mode_bits = SPI_CPOL | SPI_CPHA | SPI_RX_QUAD | SPI_TX_QUAD;
 	host->num_chipselect = ATCSPI_MAX_CS_NUM;
 	host->mem_ops = &atcspi_mem_ops;
+	host->mem_caps = &atcspi_mem_caps;
 	host->max_speed_hz = spi->sclk_rate;
 }
 
