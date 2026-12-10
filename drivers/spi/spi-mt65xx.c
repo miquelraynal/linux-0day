@@ -903,10 +903,14 @@ static irqreturn_t mtk_spi_interrupt(int irq, void *dev_id)
 static int mtk_spi_mem_adjust_op_size(struct spi_mem *mem,
 				      struct spi_mem_op *op)
 {
-	int opcode_len;
+	int opcode_len, dummy_nbytes;
+
+	dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
+	if (dummy_nbytes < 0)
+		return dummy_nbytes;
 
 	if (op->data.dir != SPI_MEM_NO_DATA) {
-		opcode_len = 1 + op->addr.nbytes + op->dummy.nbytes;
+		opcode_len = 1 + op->addr.nbytes + dummy_nbytes;
 		if (opcode_len + op->data.nbytes > MTK_SPI_IPM_PACKET_SIZE) {
 			op->data.nbytes = MTK_SPI_IPM_PACKET_SIZE - opcode_len;
 			/* force data buffer dma-aligned. */
@@ -920,14 +924,12 @@ static int mtk_spi_mem_adjust_op_size(struct spi_mem *mem,
 static bool mtk_spi_mem_supports_op(struct spi_mem *mem,
 				    const struct spi_mem_op *op)
 {
+	int dummy_bytes = spi_mem_compat_dummy_nbytes(op);
+
 	if (!spi_mem_default_supports_op(mem, op))
 		return false;
 
-	if (op->addr.nbytes && op->dummy.nbytes &&
-	    op->addr.buswidth != op->dummy.buswidth)
-		return false;
-
-	if (op->addr.nbytes + op->dummy.nbytes > 16)
+	if (dummy_bytes < 0 || op->addr.nbytes + dummy_bytes > 16)
 		return false;
 
 	if (op->data.nbytes > MTK_SPI_IPM_PACKET_SIZE) {
@@ -999,8 +1001,15 @@ static int mtk_spi_mem_exec_op(struct spi_mem *mem,
 {
 	struct mtk_spi *mdata = spi_controller_get_devdata(mem->spi->controller);
 	u32 reg_val, nio, tx_size;
+	u8 dummy_buswidth;
 	char *tx_tmp_buf, *rx_tmp_buf;
-	int ret = 0;
+	int ret = 0, dummy_nbytes;
+	bool has_addr_dummy;
+
+	dummy_buswidth = spi_mem_compat_dummy_buswidth(op);
+	dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
+
+	has_addr_dummy = op->addr.nbytes || dummy_nbytes;
 
 	mdata->use_spimem = true;
 	reinit_completion(&mdata->spimem_done);
@@ -1016,8 +1025,8 @@ static int mtk_spi_mem_exec_op(struct spi_mem *mem,
 
 	/* addr & dummy byte len */
 	reg_val &= ~SPI_CFG3_IPM_ADDR_BYTELEN_MASK;
-	if (op->addr.nbytes || op->dummy.nbytes)
-		reg_val |= (op->addr.nbytes + op->dummy.nbytes) <<
+	if (op->addr.nbytes || dummy_nbytes)
+		reg_val |= (op->addr.nbytes + dummy_nbytes) <<
 			    SPI_CFG3_IPM_ADDR_BYTELEN_OFFSET;
 
 	/* data byte len */
@@ -1030,19 +1039,17 @@ static int mtk_spi_mem_exec_op(struct spi_mem *mem,
 		mtk_spi_setup_packet(mem->spi->controller);
 	}
 
-	if (op->addr.nbytes || op->dummy.nbytes) {
-		if (op->addr.buswidth == 1 || op->dummy.buswidth == 1)
+	if (has_addr_dummy) {
+		if (dummy_buswidth == 1)
 			reg_val |= SPI_CFG3_IPM_XMODE_EN;
 		else
 			reg_val &= ~SPI_CFG3_IPM_XMODE_EN;
 	}
 
-	if (op->addr.buswidth == 2 ||
-	    op->dummy.buswidth == 2 ||
+	if ((has_addr_dummy && dummy_buswidth == 2) ||
 	    op->data.buswidth == 2)
 		nio = 2;
-	else if (op->addr.buswidth == 4 ||
-		 op->dummy.buswidth == 4 ||
+	else if ((has_addr_dummy && dummy_buswidth == 4) ||
 		 op->data.buswidth == 4)
 		nio = 4;
 	else
@@ -1058,7 +1065,7 @@ static int mtk_spi_mem_exec_op(struct spi_mem *mem,
 		reg_val &= ~SPI_CFG3_IPM_HALF_DUPLEX_DIR;
 	writel(reg_val, mdata->base + SPI_CFG3_IPM_REG);
 
-	tx_size = 1 + op->addr.nbytes + op->dummy.nbytes;
+	tx_size = 1 + op->addr.nbytes + dummy_nbytes;
 	if (op->data.dir == SPI_MEM_DATA_OUT)
 		tx_size += op->data.nbytes;
 
@@ -1080,13 +1087,12 @@ static int mtk_spi_mem_exec_op(struct spi_mem *mem,
 					(8 * (op->addr.nbytes - i - 1));
 	}
 
-	if (op->dummy.nbytes)
-		memset(tx_tmp_buf + op->addr.nbytes + 1,
-		       0xff,
-		       op->dummy.nbytes);
+	if (dummy_nbytes)
+		memset(tx_tmp_buf + op->addr.nbytes + 1, 0xff,
+		       dummy_nbytes);
 
 	if (op->data.nbytes && op->data.dir == SPI_MEM_DATA_OUT)
-		memcpy(tx_tmp_buf + op->dummy.nbytes + op->addr.nbytes + 1,
+		memcpy(tx_tmp_buf + dummy_nbytes + op->addr.nbytes + 1,
 		       op->data.buf.out,
 		       op->data.nbytes);
 
@@ -1170,6 +1176,7 @@ static const struct spi_controller_mem_ops mtk_spi_mem_ops = {
 
 static const struct spi_controller_mem_caps mtk_spi_mem_caps = {
 	.per_op_freq = true,
+	.dummy_cycles = true,
 };
 
 static int mtk_spi_probe(struct platform_device *pdev)
