@@ -404,7 +404,7 @@ static void rpcif_prepare_impl(struct rpcif_priv *rpc, const struct rpcif_op *op
 			rpc->smadr = op->addr.val;
 	}
 
-	if (op->dummy.buswidth) {
+	if (op->dummy.ncycles) {
 		rpc->enable |= RPCIF_SMENR_DME;
 		rpc->dummy = RPCIF_SMDMCR_DMCYC(op->dummy.ncycles);
 	}
@@ -471,7 +471,7 @@ static void xspi_prepare_impl(struct rpcif_priv *xspi, const struct rpcif_op *op
 			xspi->smadr = op->addr.val;
 	}
 
-	if (op->dummy.buswidth)
+	if (op->dummy.ncycles)
 		xspi->dummy = op->dummy.ncycles;
 
 	xspi->dir = op->data.dir;

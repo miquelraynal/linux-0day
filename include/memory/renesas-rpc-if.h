@@ -35,7 +35,6 @@ struct rpcif_op {
 
 	struct {
 		u8 ncycles;
-		u8 buswidth;
 	} dummy;
 
 	struct {

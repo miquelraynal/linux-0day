@@ -32,10 +32,8 @@ static void rpcif_spi_mem_prepare(struct spi_device *spi_dev,
 		rpc_op.addr.val = spi_op->addr.val;
 	}
 
-	if (spi_op->dummy.ncycles) {
-		rpc_op.dummy.buswidth = spi_op->dummy.buswidth;
+	if (spi_op->dummy.ncycles)
 		rpc_op.dummy.ncycles = spi_op->dummy.ncycles;
-	}
 
 	if (spi_op->data.nbytes || (offs && len)) {
 		rpc_op.data.buswidth = spi_op->data.buswidth;
@@ -69,8 +67,7 @@ static bool rpcif_spi_mem_supports_op(struct spi_mem *mem,
 		return false;
 
 	if (op->data.buswidth > 4 || op->addr.buswidth > 4 ||
-	    op->dummy.buswidth > 4 || op->cmd.buswidth > 4 ||
-	    op->addr.nbytes > 4)
+	    op->cmd.buswidth > 4 || op->addr.nbytes > 4)
 		return false;
 
 	if (rpc->xspi) {

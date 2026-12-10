@@ -50,7 +50,6 @@ static void rpcif_hb_prepare_read(struct rpcif *rpc, void *to,
 
 	op.cmd.opcode = HYPERBUS_RW_READ | HYPERBUS_AS_MEM;
 	op.addr.val = from >> 1;
-	op.dummy.buswidth = 1;
 	op.dummy.ncycles = 15;
 	op.data.dir = RPCIF_DATA_IN;
 	op.data.nbytes = len;
