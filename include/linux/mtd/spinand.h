@@ -38,10 +38,10 @@
 		   SPI_MEM_OP_NO_DUMMY,					\
 		   SPI_MEM_OP_NO_DATA)
 
-#define SPINAND_READID_1S_1S_1S_OP(naddr, ndummy, buf, len)		\
+#define SPINAND_READID_1S_1S_1S_OP(naddr, ncycles, buf, len)		\
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x9f, 1),				\
 		   SPI_MEM_OP_ADDR(naddr, 0, 1),			\
-		   SPI_MEM_OP_DUMMY(ndummy, 1),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),				\
 		   SPI_MEM_OP_DATA_IN(len, buf, 1))
 
 #define SPINAND_SET_FEATURE_1S_1S_1S_OP(reg, valptr)			\
@@ -68,143 +68,143 @@
 		   SPI_MEM_OP_NO_DUMMY,					\
 		   SPI_MEM_OP_NO_DATA)
 
-#define SPINAND_PAGE_READ_FROM_CACHE_1S_1S_1S_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_1S_1S_1S_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x03, 1),				\
 		   SPI_MEM_OP_ADDR(2, addr, 1),				\
-		   SPI_MEM_OP_DUMMY(ndummy, 1),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),				\
 		   SPI_MEM_OP_DATA_IN(len, buf, 1),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_FAST_1S_1S_1S_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_FAST_1S_1S_1S_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x0b, 1),				\
 		   SPI_MEM_OP_ADDR(2, addr, 1),				\
-		   SPI_MEM_OP_DUMMY(ndummy, 1),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),				\
 		   SPI_MEM_OP_DATA_IN(len, buf, 1),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_3A_1S_1S_1S_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_3A_1S_1S_1S_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x03, 1),				\
 		   SPI_MEM_OP_ADDR(3, addr, 1),				\
-		   SPI_MEM_OP_DUMMY(ndummy, 1),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),				\
 		   SPI_MEM_OP_DATA_IN(len, buf, 1),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_FAST_3A_1S_1S_1S_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_FAST_3A_1S_1S_1S_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x0b, 1),				\
 		   SPI_MEM_OP_ADDR(3, addr, 1),				\
-		   SPI_MEM_OP_DUMMY(ndummy, 1),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),				\
 		   SPI_MEM_OP_DATA_IN(len, buf, 1),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_1S_1D_1D_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_1S_1D_1D_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x0d, 1),				\
 		   SPI_MEM_DTR_OP_ADDR(2, addr, 1),			\
-		   SPI_MEM_DTR_OP_DUMMY(ndummy, 1),			\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),			\
 		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 1),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_1S_1S_2S_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_1S_1S_2S_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x3b, 1),				\
 		   SPI_MEM_OP_ADDR(2, addr, 1),				\
-		   SPI_MEM_OP_DUMMY(ndummy, 1),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),				\
 		   SPI_MEM_OP_DATA_IN(len, buf, 2),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_3A_1S_1S_2S_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_3A_1S_1S_2S_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x3b, 1),				\
 		   SPI_MEM_OP_ADDR(3, addr, 1),				\
-		   SPI_MEM_OP_DUMMY(ndummy, 1),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),				\
 		   SPI_MEM_OP_DATA_IN(len, buf, 2),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_1S_1D_2D_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_1S_1D_2D_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x3d, 1),				\
 		   SPI_MEM_DTR_OP_ADDR(2, addr, 1),			\
-		   SPI_MEM_DTR_OP_DUMMY(ndummy, 1),			\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),			\
 		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 2),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_1S_2S_2S_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_1S_2S_2S_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0xbb, 1),				\
 		   SPI_MEM_OP_ADDR(2, addr, 2),				\
-		   SPI_MEM_OP_DUMMY(ndummy, 2),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),				\
 		   SPI_MEM_OP_DATA_IN(len, buf, 2),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_3A_1S_2S_2S_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_3A_1S_2S_2S_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0xbb, 1),				\
 		   SPI_MEM_OP_ADDR(3, addr, 2),				\
-		   SPI_MEM_OP_DUMMY(ndummy, 2),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),				\
 		   SPI_MEM_OP_DATA_IN(len, buf, 2),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_1S_2D_2D_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_1S_2D_2D_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0xbd, 1),				\
 		   SPI_MEM_DTR_OP_ADDR(2, addr, 2),			\
-		   SPI_MEM_DTR_OP_DUMMY(ndummy, 2),			\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),			\
 		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 2),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_1S_1S_4S_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_1S_1S_4S_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x6b, 1),				\
 		   SPI_MEM_OP_ADDR(2, addr, 1),				\
-		   SPI_MEM_OP_DUMMY(ndummy, 1),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),				\
 		   SPI_MEM_OP_DATA_IN(len, buf, 4),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_3A_1S_1S_4S_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_3A_1S_1S_4S_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x6b, 1),				\
 		   SPI_MEM_OP_ADDR(3, addr, 1),				\
-		   SPI_MEM_OP_DUMMY(ndummy, 1),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),				\
 		   SPI_MEM_OP_DATA_IN(len, buf, 4),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_1S_1D_4D_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_1S_1D_4D_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x6d, 1),				\
 		   SPI_MEM_DTR_OP_ADDR(2, addr, 1),			\
-		   SPI_MEM_DTR_OP_DUMMY(ndummy, 1),			\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),			\
 		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 4),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_1S_4S_4S_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_1S_4S_4S_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0xeb, 1),				\
 		   SPI_MEM_OP_ADDR(2, addr, 4),				\
-		   SPI_MEM_OP_DUMMY(ndummy, 4),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),				\
 		   SPI_MEM_OP_DATA_IN(len, buf, 4),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_3A_1S_4S_4S_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_3A_1S_4S_4S_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0xeb, 1),				\
 		   SPI_MEM_OP_ADDR(3, addr, 4),				\
-		   SPI_MEM_OP_DUMMY(ndummy, 4),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),				\
 		   SPI_MEM_OP_DATA_IN(len, buf, 4),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_1S_4D_4D_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_1S_4D_4D_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0xed, 1),				\
 		   SPI_MEM_DTR_OP_ADDR(2, addr, 4),			\
-		   SPI_MEM_DTR_OP_DUMMY(ndummy, 4),			\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),			\
 		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 4),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_1S_1S_8S_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_1S_1S_8S_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x8b, 1),				\
 		   SPI_MEM_OP_ADDR(2, addr, 1),				\
-		   SPI_MEM_OP_DUMMY(ndummy, 1),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),				\
 		   SPI_MEM_OP_DATA_IN(len, buf, 8),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_1S_8S_8S_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_1S_8S_8S_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0xcb, 1),				\
 		   SPI_MEM_OP_ADDR(2, addr, 8),				\
-		   SPI_MEM_OP_DUMMY(ndummy, 8),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),				\
 		   SPI_MEM_OP_DATA_IN(len, buf, 8),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_PAGE_READ_FROM_CACHE_1S_1D_8D_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_1S_1D_8D_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x9d, 1),				\
 		   SPI_MEM_DTR_OP_ADDR(2, addr, 1),			\
-		   SPI_MEM_DTR_OP_DUMMY(ndummy, 1),			\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),			\
 		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 8),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
@@ -216,94 +216,94 @@
  * provide the column. Keep using address cycles, but reduce the number of
  * dummy cycles accordingly.
  */
-#define SPINAND_CONT_READ_FROM_CACHE_1S_1S_1S_OP(ndummy, buf, len, freq) \
+#define SPINAND_CONT_READ_FROM_CACHE_1S_1S_1S_OP(ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x03, 1),				\
 		   SPI_MEM_OP_ADDR(1, 0, 1),				\
-		   SPI_MEM_OP_DUMMY((ndummy) - 1, 1),			\
+		   SPI_MEM_OP_DUMMY_CYCLES((ncycles) - 8 + BUILD_BUG_ON_ZERO((ncycles) < 8)), \
 		   SPI_MEM_OP_DATA_IN(len, buf, 1),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_CONT_READ_FROM_CACHE_FAST_1S_1S_1S_OP(ndummy, buf, len, freq) \
+#define SPINAND_CONT_READ_FROM_CACHE_FAST_1S_1S_1S_OP(ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x0b, 1),				\
 		   SPI_MEM_OP_ADDR(1, 0, 1),				\
-		   SPI_MEM_OP_DUMMY((ndummy) - 1, 1),			\
+		   SPI_MEM_OP_DUMMY_CYCLES((ncycles) - 8 + BUILD_BUG_ON_ZERO((ncycles) < 8)), \
 		   SPI_MEM_OP_DATA_IN(len, buf, 1),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_CONT_READ_FROM_CACHE_1S_1D_1D_OP(ndummy, buf, len, freq) \
+#define SPINAND_CONT_READ_FROM_CACHE_1S_1D_1D_OP(ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x0d, 1),				\
-		   SPI_MEM_DTR_OP_ADDR(2, 0, 1),			\
-		   SPI_MEM_DTR_OP_DUMMY(ndummy, 1),			\
+		   SPI_MEM_DTR_OP_ADDR(1, 0, 1),			\
+		   SPI_MEM_OP_DUMMY_CYCLES((ncycles) - 4 + BUILD_BUG_ON_ZERO((ncycles) < 4)), \
 		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 1),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_CONT_READ_FROM_CACHE_1S_1S_2S_OP(ndummy, buf, len, freq) \
+#define SPINAND_CONT_READ_FROM_CACHE_1S_1S_2S_OP(ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x3b, 1),				\
 		   SPI_MEM_OP_ADDR(1, 0, 1),				\
-		   SPI_MEM_OP_DUMMY((ndummy) - 1, 1),			\
+		   SPI_MEM_OP_DUMMY_CYCLES((ncycles) - 8 + BUILD_BUG_ON_ZERO((ncycles) < 8)), \
 		   SPI_MEM_OP_DATA_IN(len, buf, 2),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_CONT_READ_FROM_CACHE_1S_2S_2S_OP(ndummy, buf, len, freq) \
+#define SPINAND_CONT_READ_FROM_CACHE_1S_2S_2S_OP(ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0xbb, 1),				\
 		   SPI_MEM_OP_ADDR(1, 0, 2),				\
-		   SPI_MEM_OP_DUMMY((ndummy) - 1, 2),			\
+		   SPI_MEM_OP_DUMMY_CYCLES((ncycles) - 4 + BUILD_BUG_ON_ZERO((ncycles) < 4)), \
 		   SPI_MEM_OP_DATA_IN(len, buf, 2),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_CONT_READ_FROM_CACHE_1S_2D_2D_OP(ndummy, buf, len, freq) \
+#define SPINAND_CONT_READ_FROM_CACHE_1S_2D_2D_OP(ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0xbd, 1),				\
 		   SPI_MEM_DTR_OP_ADDR(1, 0, 2),			\
-		   SPI_MEM_DTR_OP_DUMMY((ndummy) - 1, 2),		\
+		   SPI_MEM_OP_DUMMY_CYCLES((ncycles) - 2 + BUILD_BUG_ON_ZERO((ncycles) < 2)), \
 		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 2),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_CONT_READ_FROM_CACHE_1S_1S_4S_OP(ndummy, buf, len, freq) \
+#define SPINAND_CONT_READ_FROM_CACHE_1S_1S_4S_OP(ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x6b, 1),				\
 		   SPI_MEM_OP_ADDR(1, 0, 1),				\
-		   SPI_MEM_OP_DUMMY((ndummy) - 1, 1),			\
+		   SPI_MEM_OP_DUMMY_CYCLES((ncycles) - 8 + BUILD_BUG_ON_ZERO((ncycles) < 8)), \
 		   SPI_MEM_OP_DATA_IN(len, buf, 4),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_CONT_READ_FROM_CACHE_1S_1D_4D_OP(ndummy, buf, len, freq) \
+#define SPINAND_CONT_READ_FROM_CACHE_1S_1D_4D_OP(ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x6d, 1),				\
 		   SPI_MEM_DTR_OP_ADDR(1, 0, 1),			\
-		   SPI_MEM_DTR_OP_DUMMY((ndummy) - 1, 1),		\
+		   SPI_MEM_OP_DUMMY_CYCLES((ncycles) - 4 + BUILD_BUG_ON_ZERO((ncycles) < 4)), \
 		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 4),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_CONT_READ_FROM_CACHE_1S_4S_4S_OP(ndummy, buf, len, freq) \
+#define SPINAND_CONT_READ_FROM_CACHE_1S_4S_4S_OP(ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0xeb, 1),				\
 		   SPI_MEM_OP_ADDR(1, 0, 4),				\
-		   SPI_MEM_OP_DUMMY((ndummy) - 1, 4),			\
+		   SPI_MEM_OP_DUMMY_CYCLES((ncycles) - 2 + BUILD_BUG_ON_ZERO((ncycles) < 2)), \
 		   SPI_MEM_OP_DATA_IN(len, buf, 4),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_CONT_READ_FROM_CACHE_1S_4D_4D_OP(ndummy, buf, len, freq) \
+#define SPINAND_CONT_READ_FROM_CACHE_1S_4D_4D_OP(ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0xed, 1),				\
 		   SPI_MEM_DTR_OP_ADDR(1, 0, 4),			\
-		   SPI_MEM_DTR_OP_DUMMY((ndummy) - 1, 4),		\
+		   SPI_MEM_OP_DUMMY_CYCLES((ncycles) - 1 + BUILD_BUG_ON_ZERO((ncycles) < 1)), \
 		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 4),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_CONT_READ_FROM_CACHE_1S_1S_8S_OP(ndummy, buf, len, freq) \
+#define SPINAND_CONT_READ_FROM_CACHE_1S_1S_8S_OP(ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x8b, 1),				\
 		   SPI_MEM_OP_ADDR(1, 0, 1),				\
-		   SPI_MEM_OP_DUMMY((ndummy) - 1, 1),			\
+		   SPI_MEM_OP_DUMMY_CYCLES((ncycles) - 8 + BUILD_BUG_ON_ZERO((ncycles) < 8)), \
 		   SPI_MEM_OP_DATA_IN(len, buf, 8),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_CONT_READ_FROM_CACHE_1S_1D_8D_OP(ndummy, buf, len, freq) \
+#define SPINAND_CONT_READ_FROM_CACHE_1S_1D_8D_OP(ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x9d, 1),				\
 		   SPI_MEM_DTR_OP_ADDR(1, 0, 1),			\
-		   SPI_MEM_DTR_OP_DUMMY((ndummy) - 1, 1),		\
+		   SPI_MEM_OP_DUMMY_CYCLES((ncycles) - 4 + BUILD_BUG_ON_ZERO((ncycles) < 4)), \
 		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 8),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_CONT_READ_FROM_CACHE_1S_8S_8S_OP(ndummy, buf, len, freq) \
+#define SPINAND_CONT_READ_FROM_CACHE_1S_8S_8S_OP(ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0xcb, 1),				\
 		   SPI_MEM_OP_ADDR(1, 0, 8),				\
-		   SPI_MEM_OP_DUMMY((ndummy) - 1, 8),			\
+		   SPI_MEM_OP_DUMMY_CYCLES((ncycles) - 8 + BUILD_BUG_ON_ZERO((ncycles) < 8)), \
 		   SPI_MEM_OP_DATA_IN(len, buf, 8),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
@@ -347,10 +347,10 @@
 		   SPI_MEM_OP_NO_DUMMY,					\
 		   SPI_MEM_OP_NO_DATA)
 
-#define SPINAND_READID_8D_8D_8D_OP(naddr, ndummy, buf, len)		\
+#define SPINAND_READID_8D_8D_8D_OP(naddr, ncycles, buf, len)		\
 	SPI_MEM_OP(SPI_MEM_DTR_OP_RPT_CMD(0x9f, 8),			\
 		   SPI_MEM_DTR_OP_ADDR(naddr, 0, 8),			\
-		   SPI_MEM_DTR_OP_DUMMY(ndummy, 8),			\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),			\
 		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 8))
 
 #define SPINAND_WR_EN_8D_0_0_OP						\
@@ -374,7 +374,7 @@
 #define SPINAND_GET_FEATURE_8D_8D_8D_OP(reg, valptr)			\
 	SPI_MEM_OP(SPI_MEM_DTR_OP_RPT_CMD(0x0f, 8),			\
 		   SPI_MEM_DTR_OP_RPT_ADDR(reg, 8),			\
-		   SPI_MEM_DTR_OP_DUMMY(14, 8),				\
+		   SPI_MEM_OP_DUMMY_CYCLES(7),				\
 		   SPI_MEM_DTR_OP_DATA_IN(2, valptr, 8))
 
 #define SPINAND_BLK_ERASE_8D_8D_0_OP(addr)				\
@@ -395,17 +395,17 @@
 		   SPI_MEM_OP_NO_DUMMY,					\
 		   SPI_MEM_OP_NO_DATA)
 
-#define SPINAND_PAGE_READ_FROM_CACHE_8D_8D_8D_OP(addr, ndummy, buf, len, freq) \
+#define SPINAND_PAGE_READ_FROM_CACHE_8D_8D_8D_OP(addr, ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_DTR_OP_RPT_CMD(0x9d, 8),			\
 		   SPI_MEM_DTR_OP_ADDR(2, addr, 8),			\
-		   SPI_MEM_DTR_OP_DUMMY(ndummy, 8),			\
+		   SPI_MEM_OP_DUMMY_CYCLES(ncycles),			\
 		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 8),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
-#define SPINAND_CONT_READ_FROM_CACHE_8D_8D_8D_OP(ndummy, buf, len, freq) \
+#define SPINAND_CONT_READ_FROM_CACHE_8D_8D_8D_OP(ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_DTR_OP_RPT_CMD(0x9d, 8),			\
 		   SPI_MEM_DTR_OP_ADDR(2, 0, 8),			\
-		   SPI_MEM_DTR_OP_DUMMY((ndummy) - 2, 8),		\
+		   SPI_MEM_OP_DUMMY_CYCLES((ncycles) - 2 + BUILD_BUG_ON_ZERO((ncycles) < 2)), \
 		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 8),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 

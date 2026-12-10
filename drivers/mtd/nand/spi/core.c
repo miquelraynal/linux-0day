@@ -28,12 +28,12 @@ spinand_fill_reset_op(struct spinand_device *spinand)
 
 static struct spi_mem_op
 spinand_fill_readid_op(struct spinand_device *spinand,
-		       u8 naddr, u8 ndummy, void *buf, unsigned int len)
+		       u8 naddr, u8 ncycles, void *buf, unsigned int len)
 {
 	struct spi_mem_op op = spinand->op_templates->readid;
 
 	op.addr.nbytes = naddr;
-	op.dummy.nbytes = ndummy;
+	op.dummy.ncycles = ncycles;
 	op.data.buf.in = buf;
 	op.data.nbytes = len;
 
@@ -711,10 +711,10 @@ out:
 }
 
 static int spinand_read_id_op(struct spinand_device *spinand, u8 naddr,
-			      u8 ndummy, u8 *buf)
+			      u8 ncycles, u8 *buf)
 {
 	struct spi_mem_op op = SPINAND_OP(spinand, readid,
-					  naddr, ndummy, spinand->scratchbuf, SPINAND_MAX_ID_LEN);
+					  naddr, ncycles, spinand->scratchbuf, SPINAND_MAX_ID_LEN);
 	int ret;
 
 	ret = spi_mem_exec_op(spinand->spimem, &op);
@@ -1433,7 +1433,7 @@ static int spinand_id_detect(struct spinand_device *spinand)
 	if (!ret)
 		return 0;
 
-	ret = spinand_read_id_op(spinand, 0, 1, id);
+	ret = spinand_read_id_op(spinand, 0, 8, id);
 	if (ret)
 		return ret;
 	ret = spinand_manufacturer_match(spinand,
