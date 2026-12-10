@@ -516,7 +516,7 @@ static bool airoha_snand_is_page_ops(const struct spi_mem_op *op)
 
 	switch (op->data.dir) {
 	case SPI_MEM_DATA_IN:
-		if (op->dummy.nbytes * BITS_PER_BYTE / op->dummy.buswidth > 0xf)
+		if (op->dummy.ncycles > 0xf)
 			return false;
 
 		/* quad in / quad out */
@@ -530,7 +530,7 @@ static bool airoha_snand_is_page_ops(const struct spi_mem_op *op)
 		return op->data.buswidth == 4 || op->data.buswidth == 2 ||
 		       op->data.buswidth == 1;
 	case SPI_MEM_DATA_OUT:
-		return !op->dummy.nbytes && op->addr.buswidth == 1 &&
+		return !op->dummy.ncycles && op->addr.buswidth == 1 &&
 		       (op->data.buswidth == 4 || op->data.buswidth == 1);
 	default:
 		return false;
@@ -540,17 +540,28 @@ static bool airoha_snand_is_page_ops(const struct spi_mem_op *op)
 static bool airoha_snand_supports_op(struct spi_mem *mem,
 				     const struct spi_mem_op *op)
 {
+	struct spi_controller *ctlr = mem->spi->controller;
+
 	if (!spi_mem_default_supports_op(mem, op))
 		return false;
 
 	if (op->cmd.buswidth != 1)
 		return false;
 
-	if (airoha_snand_is_page_ops(op))
+	if (airoha_snand_is_page_ops(op)) {
+		if (ctlr->mem_ops->dirmap_read)
+			return true;
+
+		if (spi_mem_compat_dummy_nbytes(op) < 0)
+			return false;
+
 		return true;
+	}
+
+	if (spi_mem_compat_dummy_nbytes(op) < 0)
+		return false;
 
 	return (!op->addr.nbytes || op->addr.buswidth == 1) &&
-	       (!op->dummy.nbytes || op->dummy.buswidth == 1) &&
 	       (!op->data.nbytes || op->data.buswidth == 1);
 }
 
@@ -952,14 +963,15 @@ static int airoha_snand_exec_op(struct spi_mem *mem,
 {
 	struct airoha_snand_ctrl *as_ctrl;
 	int op_len, addr_len, dummy_len;
-	u8 buf[20], *data;
+	u8 buf[20], *data, dummy_buswidth;
 	int i, err;
 
 	as_ctrl = spi_controller_get_devdata(mem->spi->controller);
 
 	op_len = op->cmd.nbytes;
 	addr_len = op->addr.nbytes;
-	dummy_len = op->dummy.nbytes;
+	dummy_buswidth = spi_mem_compat_dummy_buswidth(op);
+	dummy_len = spi_mem_compat_dummy_nbytes(op);
 
 	if (op_len + dummy_len + addr_len > sizeof(buf))
 		return -EIO;
@@ -1001,7 +1013,7 @@ static int airoha_snand_exec_op(struct spi_mem *mem,
 	data += addr_len;
 	if (dummy_len) {
 		err = airoha_snand_write_data(as_ctrl, data, dummy_len,
-					      op->dummy.buswidth);
+					      dummy_buswidth);
 		if (err)
 			return err;
 	}
@@ -1022,6 +1034,10 @@ static int airoha_snand_exec_op(struct spi_mem *mem,
 
 	return airoha_snand_set_cs(as_ctrl, SPI_CHIP_SEL_HIGH);
 }
+
+static const struct spi_controller_mem_caps airoha_snand_mem_caps = {
+	.dummy_cycles = true,
+};
 
 static const struct spi_controller_mem_ops airoha_snand_mem_ops = {
 	.supports_op = airoha_snand_supports_op,
@@ -1158,6 +1174,7 @@ static int airoha_snand_probe(struct platform_device *pdev)
 	ctrl->num_chipselect = 2;
 	ctrl->mem_ops = dma_enable ? &airoha_snand_mem_ops
 				   : &airoha_snand_nodma_mem_ops;
+	ctrl->mem_caps = &airoha_snand_mem_caps;
 	ctrl->bits_per_word_mask = SPI_BPW_MASK(8);
 	ctrl->mode_bits = SPI_RX_DUAL;
 	ctrl->setup = airoha_snand_setup;
