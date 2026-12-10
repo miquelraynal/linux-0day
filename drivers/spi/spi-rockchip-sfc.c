@@ -300,19 +300,24 @@ static int rockchip_sfc_wait_rxfifo_ready(struct rockchip_sfc *sfc, u32 timeout_
 	return (status & SFC_FSR_RXLV_MASK) >> SFC_FSR_RXLV_SHIFT;
 }
 
-static void rockchip_sfc_adjust_op_work(struct spi_mem_op *op)
+static int rockchip_sfc_adjust_op_work(struct spi_mem_op *op)
 {
-	if (unlikely(op->dummy.nbytes && !op->addr.nbytes)) {
+	if (unlikely(op->dummy.ncycles && !op->addr.nbytes)) {
+		u8 buswidth = spi_mem_compat_dummy_buswidth(op);
+		int nbytes = spi_mem_compat_dummy_nbytes(op);
+
 		/*
 		 * SFC not support output DUMMY cycles right after CMD cycles, so
 		 * treat it as ADDR cycles.
 		 */
-		op->addr.nbytes = op->dummy.nbytes;
-		op->addr.buswidth = op->dummy.buswidth;
+		op->addr.nbytes = nbytes;
+		op->addr.buswidth = buswidth;
 		op->addr.val = 0xFFFFFFFFF;
 
-		op->dummy.nbytes = 0;
+		op->dummy.ncycles = 0;
 	}
+
+	return 0;
 }
 
 static int rockchip_sfc_xfer_setup(struct rockchip_sfc *sfc,
@@ -343,14 +348,8 @@ static int rockchip_sfc_xfer_setup(struct rockchip_sfc *sfc,
 	}
 
 	/* set DUMMY */
-	if (op->dummy.nbytes) {
-		if (op->dummy.buswidth == 4)
-			cmd |= op->dummy.nbytes * 2 << SFC_CMD_DUMMY_SHIFT;
-		else if (op->dummy.buswidth == 2)
-			cmd |= op->dummy.nbytes * 4 << SFC_CMD_DUMMY_SHIFT;
-		else
-			cmd |= op->dummy.nbytes * 8 << SFC_CMD_DUMMY_SHIFT;
-	}
+	if (op->dummy.ncycles)
+		cmd |= op->dummy.ncycles << SFC_CMD_DUMMY_SHIFT;
 
 	/* set DATA */
 	if (sfc->version >= SFC_VER_4) /* Clear it if no data to transfer */
@@ -370,9 +369,8 @@ static int rockchip_sfc_xfer_setup(struct rockchip_sfc *sfc,
 	ctrl |= SFC_CTRL_PHASE_SEL_NEGETIVE;
 	cmd |= cs << SFC_CMD_CS_SHIFT;
 
-	dev_dbg(sfc->dev, "sfc addr.nbytes=%x(x%d) dummy.nbytes=%x(x%d)\n",
-		op->addr.nbytes, op->addr.buswidth,
-		op->dummy.nbytes, op->dummy.buswidth);
+	dev_dbg(sfc->dev, "sfc addr.nbytes=%x(x%d) dummy.ncycles=%x\n",
+		op->addr.nbytes, op->addr.buswidth, op->dummy.ncycles);
 	dev_dbg(sfc->dev, "sfc ctrl=%x cmd=%x addr=%llx len=%x\n",
 		ctrl, cmd, op->addr.val, len);
 
@@ -545,7 +543,10 @@ static int rockchip_sfc_exec_mem_op(struct spi_mem *mem, const struct spi_mem_op
 			sfc->speed[cs], rockchip_sfc_clk_get_rate(sfc));
 	}
 
-	rockchip_sfc_adjust_op_work((struct spi_mem_op *)op);
+	ret = rockchip_sfc_adjust_op_work((struct spi_mem_op *)op);
+	if (ret)
+		goto out;
+
 	rockchip_sfc_xfer_setup(sfc, mem, op, len);
 	if (len) {
 		if (likely(sfc->use_dma) && len >= SFC_DMA_TRANS_THRETHOLD && !(len & 0x3)) {
@@ -571,6 +572,15 @@ out:
 	return ret;
 }
 
+static bool rockchip_sfc_supports_mem_op(struct spi_mem *mem,
+					 const struct spi_mem_op *op)
+{
+	if (spi_mem_compat_dummy_nbytes(op) < 0)
+		return false;
+
+	return spi_mem_default_supports_op(mem, op);
+}
+
 static int rockchip_sfc_adjust_op_size(struct spi_mem *mem, struct spi_mem_op *op)
 {
 	struct rockchip_sfc *sfc = spi_controller_get_devdata(mem->spi->controller);
@@ -581,12 +591,14 @@ static int rockchip_sfc_adjust_op_size(struct spi_mem *mem, struct spi_mem_op *o
 }
 
 static const struct spi_controller_mem_ops rockchip_sfc_mem_ops = {
+	.supports_op = rockchip_sfc_supports_mem_op,
 	.exec_op = rockchip_sfc_exec_mem_op,
 	.adjust_op_size = rockchip_sfc_adjust_op_size,
 };
 
 static const struct spi_controller_mem_caps rockchip_sfc_mem_caps = {
 	.per_op_freq = true,
+	.dummy_cycles = true,
 };
 
 static irqreturn_t rockchip_sfc_irq_handler(int irq, void *dev_id)
