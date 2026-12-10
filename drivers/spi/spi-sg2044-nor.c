@@ -138,13 +138,14 @@ static ssize_t sg2044_spifmc_read_64k(struct sg2044_spifmc *spifmc,
 				      const struct spi_mem_op *op, loff_t from,
 				      size_t len, u_char *buf)
 {
+	int dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
 	int xfer_size, offset;
 	u32 reg;
 	int ret;
 	int i;
 
 	reg = sg2044_spifmc_init_reg(spifmc);
-	reg |= (op->addr.nbytes + op->dummy.nbytes) << SPIFMC_TRAN_CSR_ADDR_BYTES_SHIFT;
+	reg |= (op->addr.nbytes + dummy_nbytes) << SPIFMC_TRAN_CSR_ADDR_BYTES_SHIFT;
 	reg |= spifmc->chip_info->rd_fifo_int_trigger_level;
 	reg |= SPIFMC_TRAN_CSR_WITH_CMD;
 	reg |= SPIFMC_TRAN_CSR_TRAN_MODE_RX;
@@ -155,7 +156,7 @@ static ssize_t sg2044_spifmc_read_64k(struct sg2044_spifmc *spifmc,
 	for (i = op->addr.nbytes - 1; i >= 0; i--)
 		writeb((from >> i * 8) & 0xff, spifmc->io_base + SPIFMC_FIFO_PORT);
 
-	for (i = 0; i < op->dummy.nbytes; i++)
+	for (i = 0; i < dummy_nbytes; i++)
 		writeb(0xff, spifmc->io_base + SPIFMC_FIFO_PORT);
 
 	writel(len, spifmc->io_base + SPIFMC_TRAN_NUM);
@@ -219,6 +220,7 @@ static ssize_t sg2044_spifmc_read(struct sg2044_spifmc *spifmc,
 static ssize_t sg2044_spifmc_write(struct sg2044_spifmc *spifmc,
 				   const struct spi_mem_op *op)
 {
+	int dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
 	size_t xfer_size;
 	const u8 *dout = op->data.buf.out;
 	int i, offset;
@@ -226,7 +228,7 @@ static ssize_t sg2044_spifmc_write(struct sg2044_spifmc *spifmc,
 	u32 reg;
 
 	reg = sg2044_spifmc_init_reg(spifmc);
-	reg |= (op->addr.nbytes + op->dummy.nbytes) << SPIFMC_TRAN_CSR_ADDR_BYTES_SHIFT;
+	reg |= (op->addr.nbytes + dummy_nbytes) << SPIFMC_TRAN_CSR_ADDR_BYTES_SHIFT;
 	reg |= SPIFMC_TRAN_CSR_FIFO_TRG_LVL_8_BYTE;
 	reg |= SPIFMC_TRAN_CSR_WITH_CMD;
 	reg |= SPIFMC_TRAN_CSR_TRAN_MODE_TX;
@@ -237,7 +239,7 @@ static ssize_t sg2044_spifmc_write(struct sg2044_spifmc *spifmc,
 	for (i = op->addr.nbytes - 1; i >= 0; i--)
 		writeb((op->addr.val >> i * 8) & 0xff, spifmc->io_base + SPIFMC_FIFO_PORT);
 
-	for (i = 0; i < op->dummy.nbytes; i++)
+	for (i = 0; i < dummy_nbytes; i++)
 		writeb(0xff, spifmc->io_base + SPIFMC_FIFO_PORT);
 
 	writel(0, spifmc->io_base + SPIFMC_INT_STS);
@@ -277,11 +279,12 @@ static ssize_t sg2044_spifmc_write(struct sg2044_spifmc *spifmc,
 static ssize_t sg2044_spifmc_tran_cmd(struct sg2044_spifmc *spifmc,
 				      const struct spi_mem_op *op)
 {
+	int dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
 	int i, ret;
 	u32 reg;
 
 	reg = sg2044_spifmc_init_reg(spifmc);
-	reg |= (op->addr.nbytes + op->dummy.nbytes) << SPIFMC_TRAN_CSR_ADDR_BYTES_SHIFT;
+	reg |= (op->addr.nbytes + dummy_nbytes) << SPIFMC_TRAN_CSR_ADDR_BYTES_SHIFT;
 	reg |= SPIFMC_TRAN_CSR_FIFO_TRG_LVL_1_BYTE;
 	reg |= SPIFMC_TRAN_CSR_WITH_CMD;
 
@@ -291,7 +294,7 @@ static ssize_t sg2044_spifmc_tran_cmd(struct sg2044_spifmc *spifmc,
 	for (i = op->addr.nbytes - 1; i >= 0; i--)
 		writeb((op->addr.val >> i * 8) & 0xff, spifmc->io_base + SPIFMC_FIFO_PORT);
 
-	for (i = 0; i < op->dummy.nbytes; i++)
+	for (i = 0; i < dummy_nbytes; i++)
 		writeb(0xff, spifmc->io_base + SPIFMC_FIFO_PORT);
 
 	writel(0, spifmc->io_base + SPIFMC_INT_STS);
@@ -441,7 +444,10 @@ static bool sg2044_spifmc_supports_op(struct spi_mem *mem,
 	if (!spi_mem_default_supports_op(mem, op))
 		return false;
 
-	if (op->dummy.nbytes && op->dummy.buswidth != 1)
+	if (op->cmd.buswidth > 1 || op->addr.buswidth > 1 || op->data.buswidth > 1)
+		return false;
+
+	if (spi_mem_compat_dummy_nbytes(op) < 0)
 		return false;
 
 	return true;
@@ -454,6 +460,7 @@ static const struct spi_controller_mem_ops sg2044_spifmc_mem_ops = {
 
 static const struct spi_controller_mem_caps sg2044_spifmc_mem_caps = {
 	.per_op_freq = true,
+	.dummy_cycles = true,
 };
 
 static void sg2044_spifmc_init(struct sg2044_spifmc *spifmc)
