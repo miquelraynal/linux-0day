@@ -402,7 +402,10 @@ static bool nuvoton_qspi_mem_supports_op(struct spi_mem *mem,
 		return false;
 
 	if (op->cmd.buswidth > 4 || op->addr.buswidth > 4 ||
-	    op->dummy.buswidth > 4 || op->data.buswidth > 4)
+	    op->data.buswidth > 4)
+		return false;
+
+	if (spi_mem_compat_dummy_nbytes(op) < 0)
 		return false;
 
 	if (op->addr.nbytes > 4)
@@ -528,13 +531,14 @@ static int nuvoton_qspi_mem_exec_op(struct spi_mem *mem,
 			goto out_deassert_cs;
 	}
 
-	if (op->dummy.nbytes) {
-		ret = nuvoton_qspi_configure_bus(spi, op->dummy.buswidth, SPI_MEM_DATA_OUT,
-						 op->max_freq, op->dummy.dtr);
+	if (op->dummy.ncycles) {
+		ret = nuvoton_qspi_configure_bus(spi, spi_mem_compat_dummy_buswidth(op),
+						 SPI_MEM_DATA_OUT, op->max_freq,
+						 spi_mem_compat_dummy_dtr(op));
 		if (ret)
 			goto out_deassert_cs;
 
-		ret = nuvoton_qspi_txrx(qspi, NULL, NULL, op->dummy.nbytes);
+		ret = nuvoton_qspi_txrx(qspi, NULL, NULL, spi_mem_compat_dummy_nbytes(op));
 		if (ret)
 			goto out_deassert_cs;
 	}
@@ -568,6 +572,7 @@ static const struct spi_controller_mem_ops nuvoton_qspi_mem_ops = {
 static const struct spi_controller_mem_caps nuvoton_qspi_mem_caps = {
 	.per_op_freq = true,
 	.dtr = true,
+	.dummy_cycles = true,
 };
 
 static int nuvoton_qspi_transfer_one(struct spi_controller *ctlr,
