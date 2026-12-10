@@ -9,6 +9,7 @@
 //
 
 #include <linux/clk.h>
+#include <linux/bitfield.h>
 #include <linux/io.h>
 #include <linux/iopoll.h>
 #include <linux/module.h>
@@ -69,7 +70,8 @@
 #define LWR_CFG			0x80
 #define RWW_CFG			0x70
 #define OP_READ			BIT(23)
-#define OP_DUMMY_CYC(x)		((x) << 17)
+#define OP_DUMMY_CYC_MASK	GENMASK(21, 17)
+#define OP_DUMMY_CYC(x)		FIELD_PREP(OP_DUMMY_CYC_MASK, (x))
 #define OP_ADDR_BYTES(x)	((x) << 14)
 #define OP_CMD_BYTES(x)		(((x) - 1) << 13)
 #define OP_OCTA_CRC_EN		BIT(12)
@@ -328,8 +330,8 @@ static u32 mxic_spi_mem_prep_op_cfg(const struct spi_mem_op *op,
 		       OP_ADDR_BUSW(fls(op->addr.buswidth) - 1) |
 		       (op->addr.dtr ? OP_ADDR_DDR : 0);
 
-	if (op->dummy.nbytes)
-		cfg |= OP_DUMMY_CYC(op->dummy.nbytes);
+	if (op->dummy.ncycles)
+		cfg |= OP_DUMMY_CYC(op->dummy.ncycles);
 
 	/* Direct mapping data.nbytes field is not populated */
 	if (data_len) {
@@ -486,11 +488,7 @@ static bool mxic_spi_mem_supports_op(struct spi_mem *mem,
 				     const struct spi_mem_op *op)
 {
 	if (op->data.buswidth > 8 || op->addr.buswidth > 8 ||
-	    op->dummy.buswidth > 8 || op->cmd.buswidth > 8)
-		return false;
-
-	if (op->data.nbytes && op->dummy.nbytes &&
-	    op->data.buswidth != op->dummy.buswidth)
+	    op->cmd.buswidth > 8)
 		return false;
 
 	if (op->addr.nbytes > 7)
@@ -551,10 +549,6 @@ static int mxic_spi_mem_exec_op(struct spi_mem *mem,
 	if (ret)
 		goto out;
 
-	ret = mxic_spi_data_xfer(mxic, NULL, NULL, op->dummy.nbytes);
-	if (ret)
-		goto out;
-
 	ret = mxic_spi_data_xfer(mxic,
 				 op->data.dir == SPI_MEM_DATA_OUT ?
 				 op->data.buf.out : NULL,
@@ -583,6 +577,7 @@ static const struct spi_controller_mem_caps mxic_spi_mem_caps = {
 	.ecc = true,
 	.swap16 = true,
 	.per_op_freq = true,
+	.dummy_cycles = true,
 };
 
 static void mxic_spi_set_cs(struct spi_device *spi, bool lvl)
