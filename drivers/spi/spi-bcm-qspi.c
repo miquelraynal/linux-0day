@@ -428,8 +428,7 @@ static int bcm_qspi_bspi_set_flex_mode(struct bcm_qspi *qspi,
 	if (addrlen == BSPI_ADDRLEN_4BYTES)
 		bpp = BSPI_BPP_ADDR_SELECT_MASK;
 
-	if (op->dummy.nbytes)
-		bpp |= (op->dummy.nbytes * 8) / op->dummy.buswidth;
+	bpp |= op->dummy.ncycles;
 
 	switch (width) {
 	case SPI_NBITS_SINGLE:
@@ -1148,7 +1147,8 @@ static int bcm_qspi_transfer_one(struct spi_controller *host,
 }
 
 static int bcm_qspi_mspi_exec_mem_op(struct spi_device *spi,
-				     const struct spi_mem_op *op)
+				     const struct spi_mem_op *op,
+				     int dummy_nbytes)
 {
 	struct spi_controller *host = spi->controller;
 	struct bcm_qspi *qspi = spi_controller_get_devdata(host);
@@ -1166,7 +1166,7 @@ static int bcm_qspi_mspi_exec_mem_op(struct spi_device *spi,
 		cmd[1 + i] = op->addr.val >> (8 * (op->addr.nbytes - i - 1));
 
 	t[0].tx_buf = cmd;
-	t[0].len = op->addr.nbytes + op->dummy.nbytes + 1;
+	t[0].len = op->addr.nbytes + dummy_nbytes + 1;
 	t[0].bits_per_word = spi->bits_per_word;
 	t[0].tx_nbits = op->cmd.buswidth;
 	/* lets mspi know that this is not last transfer */
@@ -1187,19 +1187,31 @@ static int bcm_qspi_mspi_exec_mem_op(struct spi_device *spi,
 	return ret;
 }
 
+static bool bcm_qspi_supports_op(struct spi_mem *mem,
+				 const struct spi_mem_op *op)
+{
+	if (spi_mem_compat_dummy_nbytes(op) < 0)
+		return false;
+
+	return spi_mem_default_supports_op(mem, op);
+}
+
 static int bcm_qspi_exec_mem_op(struct spi_mem *mem,
 				const struct spi_mem_op *op)
 {
 	struct spi_device *spi = mem->spi;
 	struct bcm_qspi *qspi = spi_controller_get_devdata(spi->controller);
-	int ret = 0;
+	int ret = 0, dummy_nbytes;
 	bool mspi_read = false;
 	u32 addr = 0, len;
 	u_char *buf;
 
+	dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
+
 	/* cmd[] holds 1 opcode + 4 address + 1 dummy byte at most */
 	if (!op->data.nbytes || !op->addr.nbytes || op->addr.nbytes > 4 ||
-	    op->dummy.nbytes > 1 || op->data.dir != SPI_MEM_DATA_IN)
+	    dummy_nbytes > 1 ||
+	    op->data.dir != SPI_MEM_DATA_IN)
 		return -EOPNOTSUPP;
 
 	buf = op->data.buf.in;
@@ -1226,7 +1238,7 @@ static int bcm_qspi_exec_mem_op(struct spi_mem *mem,
 		mspi_read = true;
 
 	if (!has_bspi(qspi) || mspi_read)
-		return bcm_qspi_mspi_exec_mem_op(spi, op);
+		return bcm_qspi_mspi_exec_mem_op(spi, op, dummy_nbytes);
 
 	ret = bcm_qspi_bspi_set_mode(qspi, op, 0);
 
@@ -1434,7 +1446,12 @@ static void bcm_qspi_hw_uninit(struct bcm_qspi *qspi)
 	bcm_qspi_write(qspi, MSPI, MSPI_MSPI_STATUS, status & ~1);
 }
 
+static const struct spi_controller_mem_caps bcm_qspi_mem_caps = {
+	.dummy_cycles = true,
+};
+
 static const struct spi_controller_mem_ops bcm_qspi_mem_ops = {
+	.supports_op = bcm_qspi_supports_op,
 	.exec_op = bcm_qspi_exec_mem_op,
 };
 
@@ -1529,6 +1546,7 @@ int bcm_qspi_probe(struct platform_device *pdev,
 	host->setup = bcm_qspi_setup;
 	host->transfer_one = bcm_qspi_transfer_one;
 	host->mem_ops = &bcm_qspi_mem_ops;
+	host->mem_caps = &bcm_qspi_mem_caps;
 	host->cleanup = bcm_qspi_cleanup;
 	host->num_chipselect = NUM_CHIPSELECT;
 	host->use_gpio_descriptors = true;
