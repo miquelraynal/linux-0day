@@ -1538,7 +1538,6 @@ static bool qcom_spi_supports_op(struct spi_mem *mem, const struct spi_mem_op *o
 		return true;
 
 	return ((!op->addr.nbytes || op->addr.buswidth == 1) &&
-		(!op->dummy.nbytes || op->dummy.buswidth == 1) &&
 		(!op->data.nbytes || op->data.buswidth == 1 ||
 		 op->data.buswidth == 4));
 }
@@ -1570,6 +1569,7 @@ static const struct spi_controller_mem_ops qcom_spi_mem_ops = {
 
 static const struct spi_controller_mem_caps qcom_spi_mem_caps = {
 	.ecc = true,
+	.dummy_cycles = true,
 };
 
 static int qcom_spi_probe(struct platform_device *pdev)
