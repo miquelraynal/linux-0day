@@ -234,7 +234,7 @@ static bool zynq_qspi_supports_op(struct spi_mem *mem,
 	if (op->addr.nbytes > 4)
 		return false;
 
-	if (op->dummy.nbytes && op->dummy.buswidth != op->data.buswidth)
+	if (spi_mem_compat_data_dummy_nbytes(op) < 0)
 		return false;
 
 	return true;
@@ -530,8 +530,10 @@ static int zynq_qspi_exec_mem_op(struct spi_mem *mem,
 {
 	struct zynq_qspi *xqspi = spi_controller_get_devdata(mem->spi->controller);
 	u8 opaddr[4] __aligned(4);
-	int err = 0, i;
+	int err = 0, i, dummy_nbytes;
 	u8 *tmpbuf;
+
+	dummy_nbytes = spi_mem_compat_data_dummy_nbytes(op);
 
 	zynq_qspi_chipselect(mem->spi, true);
 	zynq_qspi_config_op(xqspi, mem->spi, op);
@@ -569,17 +571,18 @@ static int zynq_qspi_exec_mem_op(struct spi_mem *mem,
 			err = -ETIMEDOUT;
 	}
 
-	if (op->dummy.nbytes) {
-		tmpbuf = kmalloc(op->dummy.nbytes, GFP_KERNEL);
+	dummy_nbytes = spi_mem_compat_data_dummy_nbytes(op);
+	if (dummy_nbytes) {
+		tmpbuf = kmalloc(dummy_nbytes, GFP_KERNEL);
 		if (!tmpbuf)
 			return -ENOMEM;
 
-		memset(tmpbuf, 0xff, op->dummy.nbytes);
+		memset(tmpbuf, 0xff, dummy_nbytes);
 		reinit_completion(&xqspi->data_completion);
 		xqspi->txbuf = tmpbuf;
 		xqspi->rxbuf = NULL;
-		xqspi->tx_bytes = op->dummy.nbytes;
-		xqspi->rx_bytes = op->dummy.nbytes;
+		xqspi->tx_bytes = dummy_nbytes;
+		xqspi->rx_bytes = dummy_nbytes;
 		zynq_qspi_write_op(xqspi, ZYNQ_QSPI_FIFO_DEPTH, true);
 		zynq_qspi_write(xqspi, ZYNQ_QSPI_IEN_OFFSET,
 				ZYNQ_QSPI_IXR_RXTX_MASK);
@@ -623,6 +626,7 @@ static const struct spi_controller_mem_ops zynq_qspi_mem_ops = {
 
 static const struct spi_controller_mem_caps zynq_qspi_mem_caps = {
 	.per_op_freq = true,
+	.dummy_cycles = true,
 };
 
 /**
