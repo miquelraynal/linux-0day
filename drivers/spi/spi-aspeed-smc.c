@@ -242,8 +242,10 @@ static ssize_t aspeed_spi_read_user(struct aspeed_spi_chip *chip,
 {
 	int io_mode = aspeed_spi_get_io_mode(op);
 	u8 dummy = 0xFF;
-	int i;
+	int i, dummy_nbytes;
 	int ret;
+
+	dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
 
 	aspeed_spi_start_user(chip);
 
@@ -251,10 +253,8 @@ static ssize_t aspeed_spi_read_user(struct aspeed_spi_chip *chip,
 	if (ret < 0)
 		goto stop_user;
 
-	if (op->dummy.buswidth && op->dummy.nbytes) {
-		for (i = 0; i < op->dummy.nbytes / op->dummy.buswidth; i++)
-			aspeed_spi_write_to_ahb(chip->ahb_base, &dummy,	sizeof(dummy));
-	}
+	for (i = 0; i < dummy_nbytes; i++)
+		aspeed_spi_write_to_ahb(chip->ahb_base, &dummy, sizeof(dummy));
 
 	aspeed_spi_set_io_mode(chip, io_mode);
 
@@ -287,6 +287,8 @@ stop_user:
 static bool aspeed_spi_supports_mem_op(struct spi_mem *mem,
 				       const struct spi_mem_op *op)
 {
+	int dummy_bytes;
+
 	if (op->cmd.buswidth > 1)
 		return false;
 
@@ -297,10 +299,9 @@ static bool aspeed_spi_supports_mem_op(struct spi_mem *mem,
 			return false;
 	}
 
-	if (op->dummy.nbytes != 0) {
-		if (op->dummy.buswidth > 1 || op->dummy.nbytes > 7)
-			return false;
-	}
+	dummy_bytes = spi_mem_compat_dummy_nbytes(op);
+	if (dummy_bytes < 0 || dummy_bytes > 7)
+		return false;
 
 	if (op->data.nbytes != 0 && op->data.buswidth > 4)
 		return false;
@@ -338,8 +339,8 @@ static int do_aspeed_spi_exec_mem_op(struct spi_mem *mem,
 			ctl_val |= CTRL_IO_ADDRESS_4B;
 	}
 
-	if (op->dummy.nbytes)
-		ctl_val |= CTRL_IO_DUMMY_SET(op->dummy.nbytes / op->dummy.buswidth);
+	if (op->dummy.ncycles)
+		ctl_val |= CTRL_IO_DUMMY_SET(spi_mem_compat_dummy_nbytes(op));
 
 	if (op->data.nbytes)
 		ctl_val |= aspeed_spi_get_io_mode(op);
@@ -702,12 +703,11 @@ static int aspeed_spi_dirmap_create(struct spi_mem_dirmap_desc *desc)
 	int ret = 0;
 
 	dev_dbg(aspi->dev,
-		"CE%d %s dirmap [ 0x%.8llx - 0x%.8llx ] OP %#x mode:%d.%d.%d.%d naddr:%#x ndummies:%#x\n",
+		"CE%d %s dirmap [ 0x%.8llx - 0x%.8llx ] OP %#x mode:%d.%d.%d naddr:%#x ndummies:%#x\n",
 		chip->cs, op->data.dir == SPI_MEM_DATA_IN ? "read" : "write",
 		desc->info.offset, desc->info.offset + desc->info.length,
 		op->cmd.opcode, op->cmd.buswidth, op->addr.buswidth,
-		op->dummy.buswidth, op->data.buswidth,
-		op->addr.nbytes, op->dummy.nbytes);
+		op->data.buswidth, op->addr.nbytes, op->dummy.ncycles);
 
 	chip->clk_freq = desc->mem->spi->max_speed_hz;
 
@@ -727,8 +727,14 @@ static int aspeed_spi_dirmap_create(struct spi_mem_dirmap_desc *desc)
 		op->cmd.opcode << CTRL_COMMAND_SHIFT |
 		CTRL_IO_MODE_READ;
 
-	if (op->dummy.nbytes)
-		ctl_val |= CTRL_IO_DUMMY_SET(op->dummy.nbytes / op->dummy.buswidth);
+	if (op->dummy.ncycles) {
+		int dummy_bytes = spi_mem_compat_dummy_nbytes(op);
+
+		if (dummy_bytes < 0)
+			return -EOPNOTSUPP;
+
+		ctl_val |= CTRL_IO_DUMMY_SET(dummy_bytes);
+	}
 
 	/* Tune 4BYTE address mode */
 	if (op->addr.nbytes) {
@@ -778,6 +784,10 @@ static ssize_t aspeed_spi_dirmap_read(struct spi_mem_dirmap_desc *desc,
 
 	return len;
 }
+
+static const struct spi_controller_mem_caps aspeed_spi_mem_caps = {
+	.dummy_cycles = true,
+};
 
 static const struct spi_controller_mem_ops aspeed_spi_mem_ops = {
 	.supports_op = aspeed_spi_supports_mem_op,
@@ -1006,6 +1016,7 @@ static int aspeed_spi_probe(struct platform_device *pdev)
 	ctlr->mode_bits = SPI_RX_DUAL | SPI_TX_DUAL | data->mode_bits;
 	ctlr->bus_num = pdev->id;
 	ctlr->mem_ops = &aspeed_spi_mem_ops;
+	ctlr->mem_caps = &aspeed_spi_mem_caps;
 	ctlr->setup = aspeed_spi_setup;
 	ctlr->cleanup = aspeed_spi_cleanup;
 	ctlr->num_chipselect = of_get_available_child_count(dev->of_node);
