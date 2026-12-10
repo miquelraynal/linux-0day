@@ -459,7 +459,7 @@ static bool amd_spi_supports_op(struct spi_mem *mem,
 	if (op->cmd.buswidth > 1 || op->addr.buswidth > 4)
 		return false;
 
-	if (op->dummy.nbytes && op->dummy.buswidth != op->data.buswidth)
+	if (spi_mem_compat_data_dummy_nbytes(op) < 0)
 		return false;
 
 	/* AMD SPI controllers support quad mode only for read operations */
@@ -557,6 +557,7 @@ static void amd_spi_hiddma_write(struct amd_spi *amd_spi, const struct spi_mem_o
 static void amd_spi_mem_data_out(struct amd_spi *amd_spi,
 				 const struct spi_mem_op *op)
 {
+	int dummy_nbytes = spi_mem_compat_data_dummy_nbytes(op);
 	int base_addr = AMD_SPI_FIFO_BASE + op->addr.nbytes;
 	u64 *buf_64 = (u64 *)op->data.buf.out;
 	u64 addr_val = op->addr.val;
@@ -599,13 +600,13 @@ static void amd_spi_mem_data_out(struct amd_spi *amd_spi,
 		amd_spi_set_addr(amd_spi, op);
 
 		for (i = 0; left_data >= 8; i++, left_data -= 8)
-			amd_spi_writereg64(amd_spi, base_addr + op->dummy.nbytes + (i * 8),
+			amd_spi_writereg64(amd_spi, base_addr + dummy_nbytes + (i * 8),
 					   *buf_64++);
 
 		buf = (u8 *)buf_64;
 		for (i = 0; i < left_data; i++) {
 			amd_spi_writereg8(amd_spi,
-					  base_addr + op->dummy.nbytes + nbytes + i - left_data,
+					  base_addr + dummy_nbytes + nbytes + i - left_data,
 					  buf[i]);
 		}
 
@@ -677,6 +678,7 @@ static void amd_spi_hiddma_read(struct amd_spi *amd_spi, const struct spi_mem_op
 static void amd_spi_mem_data_in(struct amd_spi *amd_spi,
 				const struct spi_mem_op *op)
 {
+	int dummy_nbytes = spi_mem_compat_data_dummy_nbytes(op);
 	int base_addr = AMD_SPI_FIFO_BASE + op->addr.nbytes;
 	u64 *buf_64 = (u64 *)op->data.buf.in;
 	u32 nbytes = op->data.nbytes;
@@ -713,9 +715,9 @@ static void amd_spi_mem_data_in(struct amd_spi *amd_spi,
 		/* Index mode */
 		amd_spi_set_opcode(amd_spi, op->cmd.opcode);
 		amd_spi_set_addr(amd_spi, op);
-		amd_spi_set_tx_count(amd_spi, op->addr.nbytes + op->dummy.nbytes);
+		amd_spi_set_tx_count(amd_spi, op->addr.nbytes + dummy_nbytes);
 
-		for (i = 0; i < op->dummy.nbytes; i++)
+		for (i = 0; i < dummy_nbytes; i++)
 			amd_spi_writereg8(amd_spi, (base_addr + i), 0xff);
 
 		amd_spi_set_rx_count(amd_spi, op->data.nbytes);
@@ -724,12 +726,12 @@ static void amd_spi_mem_data_in(struct amd_spi *amd_spi,
 		amd_spi_busy_wait(amd_spi);
 
 		for (i = 0; left_data >= 8; i++, left_data -= 8)
-			*buf_64++ = amd_spi_readreg64(amd_spi, base_addr + op->dummy.nbytes +
+			*buf_64++ = amd_spi_readreg64(amd_spi, base_addr + dummy_nbytes +
 						      (i * 8));
 
 		buf = (u8 *)buf_64;
 		for (i = 0; i < left_data; i++)
-			buf[i] = amd_spi_readreg8(amd_spi, base_addr + op->dummy.nbytes +
+			buf[i] = amd_spi_readreg8(amd_spi, base_addr + dummy_nbytes +
 						  nbytes + i - left_data);
 	}
 
@@ -782,6 +784,7 @@ static const struct spi_controller_mem_ops amd_spi_mem_ops = {
 
 static const struct spi_controller_mem_caps amd_spi_mem_caps = {
 	.per_op_freq = true,
+	.dummy_cycles = true,
 };
 
 static int amd_spi_host_transfer(struct spi_controller *host,
