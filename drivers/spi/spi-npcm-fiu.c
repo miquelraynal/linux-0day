@@ -266,6 +266,8 @@ static const struct regmap_config npcm_mtd_regmap_config = {
 static void npcm_fiu_set_drd(struct npcm_fiu_spi *fiu,
 			     const struct spi_mem_op *op)
 {
+	int dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
+
 	regmap_update_bits(fiu->regmap, NPCM_FIU_DRD_CFG,
 			   NPCM_FIU_DRD_CFG_ACCTYPE,
 			   ilog2(op->addr.buswidth) <<
@@ -273,8 +275,8 @@ static void npcm_fiu_set_drd(struct npcm_fiu_spi *fiu,
 	fiu->drd_op.addr.buswidth = op->addr.buswidth;
 	regmap_update_bits(fiu->regmap, NPCM_FIU_DRD_CFG,
 			   NPCM_FIU_DRD_CFG_DBW,
-			   op->dummy.nbytes << NPCM_FIU_DRD_DBW_SHIFT);
-	fiu->drd_op.dummy.nbytes = op->dummy.nbytes;
+			   dummy_nbytes << NPCM_FIU_DRD_DBW_SHIFT);
+	fiu->drd_op.dummy.ncycles = op->dummy.ncycles;
 	regmap_update_bits(fiu->regmap, NPCM_FIU_DRD_CFG,
 			   NPCM_FIU_DRD_CFG_RDCMD, op->cmd.opcode);
 	fiu->drd_op.cmd.opcode = op->cmd.opcode;
@@ -300,7 +302,7 @@ static ssize_t npcm_fiu_direct_read(struct spi_mem_dirmap_desc *desc,
 			*(buf_rx + i) = ioread8(src + i);
 	} else {
 		if (desc->info.op_tmpl->addr.buswidth != fiu->drd_op.addr.buswidth ||
-		    desc->info.op_tmpl->dummy.nbytes != fiu->drd_op.dummy.nbytes ||
+		    desc->info.op_tmpl->dummy.ncycles != fiu->drd_op.dummy.ncycles ||
 		    desc->info.op_tmpl->cmd.opcode != fiu->drd_op.cmd.opcode ||
 		    desc->info.op_tmpl->addr.nbytes != fiu->drd_op.addr.nbytes)
 			npcm_fiu_set_drd(fiu, desc->info.op_tmpl);
@@ -358,12 +360,12 @@ static int npcm_fiu_uma_read(struct spi_mem *mem,
 		uma_cfg |= ilog2(op->cmd.buswidth);
 		uma_cfg |= ilog2(op->addr.buswidth)
 			<< NPCM_FIU_UMA_CFG_ADBPCK_SHIFT;
-		if (op->dummy.nbytes)
-			uma_cfg |= ilog2(op->dummy.buswidth)
+		if (op->dummy.ncycles)
+			uma_cfg |= ilog2(op->addr.buswidth)
 				<< NPCM_FIU_UMA_CFG_DBPCK_SHIFT;
 		uma_cfg |= ilog2(op->data.buswidth)
 			<< NPCM_FIU_UMA_CFG_RDBPCK_SHIFT;
-		uma_cfg |= op->dummy.nbytes << NPCM_FIU_UMA_CFG_DBSIZ_SHIFT;
+		uma_cfg |= spi_mem_compat_dummy_nbytes(op) << NPCM_FIU_UMA_CFG_DBSIZ_SHIFT;
 		uma_cfg |= op->addr.nbytes << NPCM_FIU_UMA_CFG_ADDSIZ_SHIFT;
 		regmap_write(fiu->regmap, NPCM_FIU_UMA_ADDR, addr);
 	} else {
@@ -560,6 +562,9 @@ static int npcm_fiu_exec_op(struct spi_mem *mem, const struct spi_mem_op *op)
 	if (fiu->spix_mode || op->addr.nbytes > 4)
 		return -EOPNOTSUPP;
 
+	if (spi_mem_compat_dummy_nbytes(op) < 0)
+		return -EOPNOTSUPP;
+
 	if (fiu->clkrate != chip->clkrate) {
 		ret = clk_set_rate(fiu->clk, chip->clkrate);
 		if (ret < 0)
@@ -610,6 +615,9 @@ static int npcm_fiu_dirmap_create(struct spi_mem_dirmap_desc *desc)
 		spi_controller_get_devdata(desc->mem->spi->controller);
 	struct npcm_fiu_chip *chip = &fiu->chip[spi_get_chipselect(desc->mem->spi, 0)];
 	struct regmap *gcr_regmap;
+
+	if (spi_mem_compat_dummy_nbytes(desc->info.op_tmpl) < 0)
+		return -EOPNOTSUPP;
 
 	if (!fiu->res_mem) {
 		dev_warn(fiu->dev, "Reserved memory not defined, direct read disabled\n");
@@ -682,6 +690,10 @@ static int npcm_fiu_setup(struct spi_device *spi)
 	return 0;
 }
 
+static const struct spi_controller_mem_caps npcm_fiu_mem_caps = {
+	.dummy_cycles = true,
+};
+
 static const struct spi_controller_mem_ops npcm_fiu_mem_ops = {
 	.exec_op = npcm_fiu_exec_op,
 	.dirmap_create = npcm_fiu_dirmap_create,
@@ -751,6 +763,7 @@ static int npcm_fiu_probe(struct platform_device *pdev)
 	ctrl->setup = npcm_fiu_setup;
 	ctrl->bus_num = -1;
 	ctrl->mem_ops = &npcm_fiu_mem_ops;
+	ctrl->mem_caps = &npcm_fiu_mem_caps;
 	ctrl->num_chipselect = fiu->info->max_cs;
 
 	return devm_spi_register_controller(dev, ctrl);
