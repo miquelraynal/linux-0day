@@ -560,27 +560,27 @@ static int ax_spi_mem_exec_op(struct spi_mem *mem, const struct spi_mem_op *op)
 	u8 cmd_buf[AX_SPI_COMMAND_BUFFER_SIZE];
 	int cmd_len = 0;
 	int i = 0, timeout = AX_SPI_TRX_FIFO_TIMEOUT;
-	int bytes_to_discard_from_rx;
+	int bytes_to_discard_from_rx, dummy_nbytes;
 	u8 *rx_buf_ptr = (u8 *)op->data.buf.in;
 	u8 *tx_buf_ptr = (u8 *)op->data.buf.out;
 	u32 rx_count_reg = 0;
 
 	dev_dbg(&spi->dev,
-		"%s: cmd:%02x mode:%d.%d.%d.%d addr:%llx len:%d\n",
+		"%s: cmd:%02x mode:%d.%d.%d addr:%llx dummy:%u len:%d\n",
 		__func__, op->cmd.opcode, op->cmd.buswidth, op->addr.buswidth,
-		op->dummy.buswidth, op->data.buswidth, op->addr.val,
+		op->data.buswidth, op->addr.val, op->dummy.ncycles,
 		op->data.nbytes);
 
 	/* Validate operation parameters: Only 1-bit bus width supported */
 	if (op->cmd.buswidth != 1 ||
 	    (op->addr.nbytes && op->addr.buswidth != 0 &&
 	    op->addr.buswidth != 1) ||
-	    (op->dummy.nbytes && op->dummy.buswidth != 0 &&
-	    op->dummy.buswidth != 1) ||
 	    (op->data.nbytes && op->data.buswidth != 1)) {
 		dev_err(&spi->dev, "Unsupported bus width, only 1-bit bus width supported\n");
 		return -EOPNOTSUPP;
 	}
+
+	dummy_nbytes = spi_mem_compat_data_dummy_nbytes(op);
 
 	/* Initialize controller hardware */
 	ax_spi_init_hw(xspi);
@@ -615,7 +615,7 @@ static int ax_spi_mem_exec_op(struct spi_mem *mem, const struct spi_mem_op *op)
 
 	/* Add dummy bytes (for clock generation) or actual data bytes to TX_FIFO */
 	if (op->data.dir == SPI_MEM_DATA_IN) {
-		for (i = 0; i < op->dummy.nbytes; i++)
+		for (i = 0; i < dummy_nbytes; i++)
 			ax_spi_write_b(xspi, AX_SPI_TXFIFO, 0x00);
 		for (i = 0; i < op->data.nbytes; i++)
 			ax_spi_write_b(xspi, AX_SPI_TXFIFO, 0x00);
@@ -665,7 +665,7 @@ static int ax_spi_mem_exec_op(struct spi_mem *mem, const struct spi_mem_op *op)
 		 * Since we set SRI, we only need to discard the address bytes and
 		 * dummy bytes from the RX FIFO.
 		 */
-		bytes_to_discard_from_rx = op->addr.nbytes + op->dummy.nbytes;
+		bytes_to_discard_from_rx = op->addr.nbytes + dummy_nbytes;
 		for (i = 0; i < bytes_to_discard_from_rx; i++)
 			ax_spi_get_rx_byte(xspi);
 
@@ -703,10 +703,15 @@ static int ax_spi_mem_adjust_op_size(struct spi_mem *mem, struct spi_mem_op *op)
 	size_t max_transfer_payload_bytes;
 	size_t fifo_total_bytes;
 	size_t protocol_overhead_bytes;
+	int dummy_nbytes;
+
+	dummy_nbytes = spi_mem_compat_data_dummy_nbytes(op);
+	if (dummy_nbytes < 0)
+		return dummy_nbytes;
 
 	fifo_total_bytes = xspi->tx_fifo_depth;
 	/* Calculate protocol overhead bytes according to the real operation each time. */
-	protocol_overhead_bytes = op->cmd.nbytes + op->addr.nbytes + op->dummy.nbytes;
+	protocol_overhead_bytes = op->cmd.nbytes + op->addr.nbytes + dummy_nbytes;
 
 	/* Calculate the maximum data payload that can fit into the FIFO. */
 	if (fifo_total_bytes <= protocol_overhead_bytes) {
@@ -736,7 +741,21 @@ static int ax_spi_mem_adjust_op_size(struct spi_mem *mem, struct spi_mem_op *op)
 	return 0;
 }
 
+static const struct spi_controller_mem_caps ax_spi_mem_caps = {
+	.dummy_cycles = true,
+};
+
+static bool ax_spi_supports_op(struct spi_mem *mem,
+			       const struct spi_mem_op *op)
+{
+	if (spi_mem_compat_data_dummy_nbytes(op) < 0)
+		return false;
+
+	return spi_mem_default_supports_op(mem, op);
+}
+
 static const struct spi_controller_mem_ops ax_spi_mem_ops = {
+	.supports_op = ax_spi_supports_op,
 	.exec_op = ax_spi_mem_exec_op,
 	.adjust_op_size = ax_spi_mem_adjust_op_size,
 };
@@ -843,6 +862,7 @@ static int ax_spi_probe(struct platform_device *pdev)
 	ctlr->bits_per_word_mask = SPI_BPW_MASK(8);
 
 	ctlr->mem_ops = &ax_spi_mem_ops;
+	ctlr->mem_caps = &ax_spi_mem_caps;
 
 	ret = spi_register_controller(ctlr);
 	if (ret) {
