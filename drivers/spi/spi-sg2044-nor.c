@@ -460,7 +460,6 @@ static const struct spi_controller_mem_ops sg2044_spifmc_mem_ops = {
 
 static const struct spi_controller_mem_caps sg2044_spifmc_mem_caps = {
 	.per_op_freq = true,
-	.dummy_cycles = true,
 };
 
 static void sg2044_spifmc_init(struct sg2044_spifmc *spifmc)

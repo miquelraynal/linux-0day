@@ -356,10 +356,6 @@ static int rtl_snand_exec_op(struct spi_mem *mem, const struct spi_mem_op *op)
 		return rtl_snand_xfer(snand, cs, op);
 }
 
-static const struct spi_controller_mem_caps rtl_snand_mem_caps = {
-	.dummy_cycles = true,
-};
-
 static const struct spi_controller_mem_ops rtl_snand_mem_ops = {
 	.supports_op = rtl_snand_supports_op,
 	.exec_op = rtl_snand_exec_op,
@@ -418,7 +414,6 @@ static int rtl_snand_probe(struct platform_device *pdev)
 
 	ctrl->num_chipselect = 2;
 	ctrl->mem_ops = &rtl_snand_mem_ops;
-	ctrl->mem_caps = &rtl_snand_mem_caps;
 	ctrl->bits_per_word_mask = SPI_BPW_MASK(8);
 	ctrl->mode_bits = SPI_RX_DUAL | SPI_RX_QUAD | SPI_TX_DUAL | SPI_TX_QUAD;
 

@@ -785,10 +785,6 @@ static ssize_t aspeed_spi_dirmap_read(struct spi_mem_dirmap_desc *desc,
 	return len;
 }
 
-static const struct spi_controller_mem_caps aspeed_spi_mem_caps = {
-	.dummy_cycles = true,
-};
-
 static const struct spi_controller_mem_ops aspeed_spi_mem_ops = {
 	.supports_op = aspeed_spi_supports_mem_op,
 	.exec_op = aspeed_spi_exec_mem_op,
@@ -1016,7 +1012,6 @@ static int aspeed_spi_probe(struct platform_device *pdev)
 	ctlr->mode_bits = SPI_RX_DUAL | SPI_TX_DUAL | data->mode_bits;
 	ctlr->bus_num = pdev->id;
 	ctlr->mem_ops = &aspeed_spi_mem_ops;
-	ctlr->mem_caps = &aspeed_spi_mem_caps;
 	ctlr->setup = aspeed_spi_setup;
 	ctlr->cleanup = aspeed_spi_cleanup;
 	ctlr->num_chipselect = of_get_available_child_count(dev->of_node);

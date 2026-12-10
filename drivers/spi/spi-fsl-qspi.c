@@ -875,7 +875,6 @@ static const struct spi_controller_mem_ops fsl_qspi_mem_ops = {
 
 static const struct spi_controller_mem_caps fsl_qspi_mem_caps = {
 	.per_op_freq = true,
-	.dummy_cycles = true,
 };
 
 static void fsl_qspi_disable(void *data)

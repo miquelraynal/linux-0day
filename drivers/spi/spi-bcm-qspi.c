@@ -1447,10 +1447,6 @@ static void bcm_qspi_hw_uninit(struct bcm_qspi *qspi)
 	bcm_qspi_write(qspi, MSPI, MSPI_MSPI_STATUS, status & ~1);
 }
 
-static const struct spi_controller_mem_caps bcm_qspi_mem_caps = {
-	.dummy_cycles = true,
-};
-
 static const struct spi_controller_mem_ops bcm_qspi_mem_ops = {
 	.supports_op = bcm_qspi_supports_op,
 	.exec_op = bcm_qspi_exec_mem_op,
@@ -1547,7 +1543,6 @@ int bcm_qspi_probe(struct platform_device *pdev,
 	host->setup = bcm_qspi_setup;
 	host->transfer_one = bcm_qspi_transfer_one;
 	host->mem_ops = &bcm_qspi_mem_ops;
-	host->mem_caps = &bcm_qspi_mem_caps;
 	host->cleanup = bcm_qspi_cleanup;
 	host->num_chipselect = NUM_CHIPSELECT;
 	host->use_gpio_descriptors = true;

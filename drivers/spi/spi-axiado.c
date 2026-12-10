@@ -741,10 +741,6 @@ static int ax_spi_mem_adjust_op_size(struct spi_mem *mem, struct spi_mem_op *op)
 	return 0;
 }
 
-static const struct spi_controller_mem_caps ax_spi_mem_caps = {
-	.dummy_cycles = true,
-};
-
 static bool ax_spi_supports_op(struct spi_mem *mem,
 			       const struct spi_mem_op *op)
 {
@@ -862,7 +858,6 @@ static int ax_spi_probe(struct platform_device *pdev)
 	ctlr->bits_per_word_mask = SPI_BPW_MASK(8);
 
 	ctlr->mem_ops = &ax_spi_mem_ops;
-	ctlr->mem_caps = &ax_spi_mem_caps;
 
 	ret = spi_register_controller(ctlr);
 	if (ret) {

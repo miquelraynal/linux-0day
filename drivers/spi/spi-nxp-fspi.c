@@ -1416,14 +1416,12 @@ static const struct spi_controller_mem_caps nxp_fspi_mem_caps = {
 	.dtr = true,
 	.swap16 = false,
 	.per_op_freq = true,
-	.dummy_cycles = true,
 	.mode_cycles = true,
 };
 
 static const struct spi_controller_mem_caps nxp_fspi_mem_caps_disable_dtr = {
 	.dtr = false,
 	.per_op_freq = true,
-	.dummy_cycles = true,
 	.mode_cycles = true,
 };
 

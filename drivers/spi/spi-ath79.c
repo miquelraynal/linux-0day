@@ -162,10 +162,6 @@ static int ath79_exec_mem_op(struct spi_mem *mem,
 	return 0;
 }
 
-static const struct spi_controller_mem_caps ath79_mem_caps = {
-	.dummy_cycles = true,
-};
-
 static const struct spi_controller_mem_ops ath79_mem_ops = {
 	.exec_op = ath79_exec_mem_op,
 };
@@ -191,7 +187,6 @@ static int ath79_spi_probe(struct platform_device *pdev)
 	host->flags = SPI_CONTROLLER_GPIO_SS;
 	host->num_chipselect = 3;
 	host->mem_ops = &ath79_mem_ops;
-	host->mem_caps = &ath79_mem_caps;
 
 	sp->bitbang.ctlr = host;
 	sp->bitbang.chipselect = ath79_spi_chipselect;

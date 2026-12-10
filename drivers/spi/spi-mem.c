@@ -105,11 +105,6 @@ void spi_controller_dma_unmap_mem_op_data(struct spi_controller *ctlr,
 }
 EXPORT_SYMBOL_GPL(spi_controller_dma_unmap_mem_op_data);
 
-static bool spi_mem_op_has_dummy(const struct spi_mem_op *op)
-{
-	return op->dummy.nbytes || op->dummy.ncycles;
-}
-
 /**
  * spi_mem_op_is_dtr() - Is there at least one DTR phase in this op?
  * @op: the SPI memory operation
@@ -260,80 +255,6 @@ int spi_mem_compat_dummy_nbytes(const struct spi_mem_op *op)
 }
 EXPORT_SYMBOL_GPL(spi_mem_compat_dummy_nbytes);
 
-/*
- * Transitional: convert dummy bytes to cycles while legacy @dummy.nbytes
- * producers remain.
- *
- * Return: the number of dummy clock cycles on success, a negative error code
- *	   if the dummy phase cannot be represented as a whole number of clock
- *	   cycles.
- */
-static int spi_mem_dummy_bytes_to_cycles(const struct spi_mem_op *op)
-{
-	u32 bits, bits_per_cycle;
-
-	if (!op->dummy.nbytes)
-		return op->dummy.ncycles;
-
-	bits_per_cycle = op->dummy.buswidth;
-	if (op->dummy.dtr)
-		bits_per_cycle *= 2;
-	if (!bits_per_cycle)
-		return -EOPNOTSUPP;
-
-	bits = (u32)op->dummy.nbytes * 8;
-	if (bits % bits_per_cycle)
-		return -EOPNOTSUPP;
-
-	bits /= bits_per_cycle;
-	if (bits > U8_MAX)
-		return -EOPNOTSUPP;
-
-	return bits;
-}
-
-/*
- * Transitional: controllers either program the dummy phase in clock cycles
- * or in whole bytes. Convert the representation used by the operation to the
- * one the controller expects.
- *
- * Return: 0 if the operation is lossless, -EOPNOTSUPP otherwise.
- */
-static int spi_mem_convert_dummy(struct spi_mem *mem, struct spi_mem_op *op)
-{
-	struct spi_controller *ctlr = mem->spi->controller;
-	int n;
-
-	if (!spi_mem_op_has_dummy(op))
-		return 0;
-
-	if (op->dummy.ncycles) {
-		if (spi_mem_controller_is_capable(ctlr, dummy_cycles))
-			return 0;
-
-		n = spi_mem_compat_dummy_nbytes(op);
-		if (n < 0 || n > U8_MAX)
-			return -EOPNOTSUPP;
-
-		op->dummy.nbytes = n;
-		op->dummy.buswidth = spi_mem_compat_dummy_buswidth(op);
-		op->dummy.dtr = spi_mem_compat_dummy_dtr(op);
-		op->dummy.ncycles = 0;
-	} else if (op->dummy.nbytes) {
-		if (!spi_mem_controller_is_capable(ctlr, dummy_cycles))
-			return 0;
-
-		n = spi_mem_dummy_bytes_to_cycles(op);
-		if (n < 0)
-			return n;
-
-		op->dummy.ncycles = n;
-		op->dummy.nbytes = 0;
-	}
-
-	return 0;
-}
-
 /**
  * spi_mem_compat_data_dummy_bytes() - Convert dummy cycles into a number of bytes
  *				       using the data phase
@@ -424,8 +345,7 @@ bool spi_mem_default_supports_op(struct spi_mem *mem,
 				 const struct spi_mem_op *op)
 {
 	struct spi_controller *ctlr = mem->spi->controller;
-	bool op_is_dtr =
-		op->cmd.dtr || op->addr.dtr || op->dummy.dtr || op->data.dtr;
+	bool op_is_dtr = spi_mem_op_is_dtr(op);
 	bool op_is_odtr = op->cmd.dtr && op->cmd.buswidth == 8;
 
 	if (op_is_dtr) {
@@ -443,7 +363,6 @@ bool spi_mem_default_supports_op(struct spi_mem *mem,
 
 	/* ODTR phases shall carry even byte numbers */
 	if ((op->addr.dtr && op->addr.buswidth == 8 && op->addr.nbytes % 2) ||
-	    (op->dummy.dtr && op->dummy.buswidth == 8 && op->dummy.nbytes % 2) ||
 	    (op->data.dtr && op->data.buswidth == 8 && op->data.nbytes % 2)) {
 		dev_err(&ctlr->dev,
 			"Odd byte numbers not allowed in octal DTR phases\n");
@@ -453,30 +372,19 @@ bool spi_mem_default_supports_op(struct spi_mem *mem,
 	/* DTR to non-DTR transitions are not allowed */
 	if (op->cmd.dtr) {
 		if ((op->addr.nbytes && !op->addr.dtr) ||
-		    (op->dummy.nbytes && !op->dummy.dtr) ||
 		    (op->data.nbytes && !op->data.dtr))
 			return false;
 	}
 
 	if (op->addr.nbytes && op->addr.dtr) {
-		if ((op->dummy.nbytes && !op->dummy.dtr) ||
-		    (op->data.nbytes && !op->data.dtr))
-			return false;
-	}
-
-	if (op->dummy.nbytes && op->dummy.dtr) {
 		if (op->data.nbytes && !op->data.dtr)
 			return false;
 	}
 
 	/* Bus width can only grow across phases, ie. 1-4-1, or 1-8-4 are not allowed */
 	if ((op->addr.nbytes && op->addr.buswidth < op->cmd.buswidth) ||
-	    (op->dummy.nbytes && op->dummy.buswidth < op->cmd.buswidth) ||
 	    (op->data.nbytes && op->data.buswidth < op->cmd.buswidth) ||
-	    (op->addr.nbytes && op->dummy.nbytes &&
-	     op->dummy.buswidth < op->addr.buswidth) ||
-	    (op->addr.nbytes && op->data.nbytes && op->data.buswidth < op->addr.buswidth) ||
-	    (op->dummy.nbytes && op->data.nbytes && op->data.buswidth < op->dummy.buswidth))
+	    (op->addr.nbytes && op->data.nbytes && op->data.buswidth < op->addr.buswidth))
 		return false;
 
 	if (op->data.ecc) {
@@ -512,11 +420,7 @@ static int spi_mem_check_op(const struct spi_mem_op *op)
 		return -EINVAL;
 
 	if ((op->addr.nbytes && !op->addr.buswidth) ||
-	    (op->dummy.nbytes && !op->dummy.buswidth) ||
 	    (op->data.nbytes && !op->data.buswidth))
-		return -EINVAL;
-
-	if (op->dummy.nbytes && op->dummy.ncycles)
 		return -EINVAL;
 
 	if (op->dummy.nmodecycles && !op->addr.nbytes)
@@ -524,8 +428,6 @@ static int spi_mem_check_op(const struct spi_mem_op *op)
 
 	if (!spi_mem_buswidth_is_valid(op->cmd.buswidth) ||
 	    !spi_mem_buswidth_is_valid(op->addr.buswidth) ||
-	    (op->dummy.buswidth &&
-	     !spi_mem_buswidth_is_valid(op->dummy.buswidth)) ||
 	    !spi_mem_buswidth_is_valid(op->data.buswidth))
 		return -EINVAL;
 
@@ -601,9 +503,6 @@ bool spi_mem_supports_op(struct spi_mem *mem, const struct spi_mem_op *op)
 	if (spi_mem_check_op(&eval_op))
 		return false;
 
-	if (spi_mem_convert_dummy(mem, &eval_op))
-		return false;
-
 	return spi_mem_internal_supports_op(mem, &eval_op);
 }
 EXPORT_SYMBOL_GPL(spi_mem_supports_op);
@@ -650,16 +549,7 @@ static void spi_mem_add_op_stats(struct spi_statistics __percpu *pcpu_stats,
 				 const struct spi_mem_op *op, int exec_op_ret)
 {
 	struct spi_statistics *stats;
-	u64 dummy_cycles = op->dummy.ncycles;
 	u64 len, l2len;
-	int ret;
-
-	/* Transitional: account legacy dummy bytes in cycles, without rounding. */
-	if (!dummy_cycles && op->dummy.nbytes) {
-		ret = spi_mem_dummy_bytes_to_cycles(op);
-		if (ret > 0)
-			dummy_cycles = ret;
-	}
 
 	get_cpu();
 	stats = this_cpu_ptr(pcpu_stats);
@@ -677,8 +567,7 @@ static void spi_mem_add_op_stats(struct spi_statistics __percpu *pcpu_stats,
 	u64_stats_add(&stats->bytes, len);
 	l2len = min(fls(len), SPI_STATISTICS_HISTO_SIZE) - 1;
 	u64_stats_inc(&stats->transfer_bytes_histo[l2len]);
-	u64_stats_add(&stats->dummy_cycles, dummy_cycles);
-	u64_stats_add(&stats->dummy_cycles, op->dummy.nmodecycles);
+	u64_stats_add(&stats->dummy_cycles, op->dummy.ncycles + op->dummy.nmodecycles);
 
 	/* Only account for data bytes as transferred bytes. */
 	if (op->data.nbytes && op->data.dir == SPI_MEM_DATA_OUT)
@@ -719,6 +608,9 @@ int spi_mem_exec_op(struct spi_mem *mem, const struct spi_mem_op *ro_op)
 	struct spi_transfer xfers[4] = { };
 	struct spi_message msg;
 	u8 *tmpbuf;
+	int dummy_nbytes = 0;
+	u8 dummy_buswidth;
+	bool dummy_dtr;
 	int ret;
 
 	if (op->panic_write) {
@@ -750,11 +642,6 @@ int spi_mem_exec_op(struct spi_mem *mem, const struct spi_mem_op *ro_op)
 	spi_mem_adjust_op_freq(mem, op);
 
 	ret = spi_mem_check_op(op);
-	if (ret)
-		return ret;
-
-	/* Also make sure the dummy phase can be consumed by the controller */
-	ret = spi_mem_convert_dummy(mem, op);
 	if (ret)
 		return ret;
 
@@ -813,22 +700,17 @@ int spi_mem_exec_op(struct spi_mem *mem, const struct spi_mem_op *ro_op)
 
 	/*
 	 * The regular SPI transfer path builds spi_transfer segments and can
-	 * only express the dummy phase in bytes. Convert the cycle count back
-	 * using legacy attributes when present, or the compatibility bus width,
-	 * and reject operations that cannot be represented exactly.
+	 * only express the dummy phase in bytes. Use the address width (or the
+	 * command width when there is no address) and reject operations whose
+	 * cycle count cannot be represented exactly.
 	 */
-	if (op->dummy.ncycles) {
-		ret = spi_mem_compat_dummy_nbytes(op);
-		if (ret < 0)
-			return ret;
+	dummy_buswidth = spi_mem_compat_dummy_buswidth(op);
+	dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
+	dummy_dtr = spi_mem_compat_dummy_dtr(op);
+	if (dummy_nbytes < 0)
+		return dummy_nbytes;
 
-		op->dummy.nbytes = ret;
-		op->dummy.buswidth = spi_mem_compat_dummy_buswidth(op);
-		op->dummy.dtr = spi_mem_compat_dummy_dtr(op);
-		op->dummy.ncycles = 0;
-	}
-
-	tmpbufsize = op->cmd.nbytes + op->addr.nbytes + op->dummy.nbytes;
+	tmpbufsize = op->cmd.nbytes + op->addr.nbytes + dummy_nbytes;
 
 	/*
 	 * Allocate a buffer to transmit the CMD, ADDR cycles with kmalloc() so
@@ -868,17 +750,17 @@ int spi_mem_exec_op(struct spi_mem *mem, const struct spi_mem_op *ro_op)
 		totalxferlen += op->addr.nbytes;
 	}
 
-	if (op->dummy.nbytes) {
-		memset(tmpbuf + op->addr.nbytes + 1, 0xff, op->dummy.nbytes);
+	if (dummy_nbytes) {
+		memset(tmpbuf + op->addr.nbytes + 1, 0xff, dummy_nbytes);
 		xfers[xferpos].tx_buf = tmpbuf + op->addr.nbytes + 1;
-		xfers[xferpos].len = op->dummy.nbytes;
-		xfers[xferpos].tx_nbits = op->dummy.buswidth;
+		xfers[xferpos].len = dummy_nbytes;
+		xfers[xferpos].tx_nbits = dummy_buswidth;
 		xfers[xferpos].dummy_data = 1;
 		xfers[xferpos].speed_hz = op->max_freq;
-		xfers[xferpos].dtr_mode = op->dummy.dtr;
+		xfers[xferpos].dtr_mode = spi_mem_op_is_dtr(op);
 		spi_message_add_tail(&xfers[xferpos], &msg);
 		xferpos++;
-		totalxferlen += op->dummy.nbytes;
+		totalxferlen += dummy_nbytes;
 	}
 
 	if (op->data.nbytes) {
@@ -985,25 +867,15 @@ int spi_mem_adjust_op_size(struct spi_mem *mem, struct spi_mem_op *op)
 {
 	struct spi_controller *ctlr = mem->spi->controller;
 	size_t len;
-	int ret;
-
-	ret = spi_mem_convert_dummy(mem, op);
-	if (ret)
-		return ret;
 
 	if (ctlr->mem_ops && ctlr->mem_ops->adjust_op_size)
 		return ctlr->mem_ops->adjust_op_size(mem, op);
 
 	if (!ctlr->mem_ops || !ctlr->mem_ops->exec_op) {
-		int dummy_nbytes;
+		int dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
 
-		if (op->dummy.ncycles) {
-			dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
-			if (dummy_nbytes < 0)
-				return dummy_nbytes;
-		} else {
-			dummy_nbytes = op->dummy.nbytes;
-		}
+		if (dummy_nbytes < 0)
+			return dummy_nbytes;
 
 		len = op->cmd.nbytes + op->addr.nbytes + dummy_nbytes;
 
@@ -1076,14 +948,8 @@ u64 spi_mem_calc_op_duration(struct spi_mem *mem, struct spi_mem_op *op)
 	ncycles += ((op->cmd.nbytes * 8) / op->cmd.buswidth) / (op->cmd.dtr ? 2 : 1);
 	ncycles += ((op->addr.nbytes * 8) / op->addr.buswidth) / (op->addr.dtr ? 2 : 1);
 
-	/* Dummy cycles are optional for some SPI flash memory operations */
-	if (op->dummy.ncycles)
-		ncycles += op->dummy.ncycles;
-	else if (op->dummy.nbytes)
-		ncycles += ((op->dummy.nbytes * 8) / op->dummy.buswidth) /
-			   (op->dummy.dtr ? 2 : 1);
+	ncycles += op->dummy.ncycles + op->dummy.nmodecycles;
 
-	ncycles += op->dummy.nmodecycles;
 	ncycles += ((op->data.nbytes * 8) / op->data.buswidth) / (op->data.dtr ? 2 : 1);
 
 	/* Derive the duration in ps */
@@ -1193,20 +1059,6 @@ spi_mem_dirmap_create(struct spi_mem *mem,
 	desc->mem = mem;
 	desc->info = *info;
 	desc->info.op_tmpl = &desc->info.primary_op_tmpl;
-
-	ret = spi_mem_convert_dummy(mem, &desc->info.primary_op_tmpl);
-	if (ret) {
-		kfree(desc);
-		return ERR_PTR(ret);
-	}
-
-	if (desc->info.secondary_op_tmpl.cmd.opcode) {
-		ret = spi_mem_convert_dummy(mem, &desc->info.secondary_op_tmpl);
-		if (ret) {
-			kfree(desc);
-			return ERR_PTR(ret);
-		}
-	}
 
 	if (ctlr->mem_ops && ctlr->mem_ops->dirmap_create) {
 		ret = spi_mem_access_start(mem);
@@ -1477,10 +1329,6 @@ int spi_mem_poll_status(struct spi_mem *mem,
 
 	if (ctlr->mem_ops && ctlr->mem_ops->poll_status && !spi_get_csgpiod(mem->spi, 0)) {
 		ret = spi_mem_check_op(&eval_op);
-		if (ret)
-			return ret;
-
-		ret = spi_mem_convert_dummy(mem, &eval_op);
 		if (ret)
 			return ret;
 

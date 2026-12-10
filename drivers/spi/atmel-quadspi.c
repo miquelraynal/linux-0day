@@ -998,10 +998,6 @@ static const struct spi_controller_mem_ops atmel_qspi_mem_ops = {
 	.get_name = atmel_qspi_get_name
 };
 
-static const struct spi_controller_mem_caps atmel_qspi_mem_caps = {
-	.dummy_cycles = true,
-};
-
 static int atmel_qspi_set_pad_calibration(struct atmel_qspi *aq)
 {
 	unsigned long pclk_rate;
@@ -1453,7 +1449,6 @@ static int atmel_qspi_probe(struct platform_device *pdev)
 	ctrl->set_cs_timing = atmel_qspi_set_cs_timing;
 	ctrl->bus_num = -1;
 	ctrl->mem_ops = &atmel_qspi_mem_ops;
-	ctrl->mem_caps = &atmel_qspi_mem_caps;
 	ctrl->num_chipselect = 1;
 	platform_set_drvdata(pdev, ctrl);
 

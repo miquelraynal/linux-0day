@@ -568,7 +568,6 @@ static const struct spi_controller_mem_ops f_ospi_mem_ops = {
 
 static const struct spi_controller_mem_caps f_ospi_mem_caps = {
 	.per_op_freq = true,
-	.dummy_cycles = true,
 };
 
 static int f_ospi_init(struct f_ospi *ospi)

@@ -420,10 +420,6 @@ static ssize_t wpcm_fiu_direct_read(struct spi_mem_dirmap_desc *desc, u64 offs, 
 	return len;
 }
 
-static const struct spi_controller_mem_caps wpcm_fiu_mem_caps = {
-	.dummy_cycles = true,
-};
-
 static const struct spi_controller_mem_ops wpcm_fiu_mem_ops = {
 	.adjust_op_size = wpcm_fiu_adjust_op_size,
 	.supports_op = wpcm_fiu_supports_op,
@@ -479,7 +475,6 @@ static int wpcm_fiu_probe(struct platform_device *pdev)
 
 	ctrl->bus_num = -1;
 	ctrl->mem_ops = &wpcm_fiu_mem_ops;
-	ctrl->mem_caps = &wpcm_fiu_mem_caps;
 	ctrl->num_chipselect = 4;
 
 	/*

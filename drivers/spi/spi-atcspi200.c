@@ -410,10 +410,6 @@ static bool atcspi_mem_supports_op(struct spi_mem *mem,
 	return true;
 }
 
-static const struct spi_controller_mem_caps atcspi_mem_caps = {
-	.dummy_cycles = true,
-};
-
 static const struct spi_controller_mem_ops atcspi_mem_ops = {
 	.supports_op = atcspi_mem_supports_op,
 	.exec_op = atcspi_exec_mem_op,
@@ -558,7 +554,6 @@ static void atcspi_init_controller(struct platform_device *pdev,
 	host->mode_bits = SPI_CPOL | SPI_CPHA | SPI_RX_QUAD | SPI_TX_QUAD;
 	host->num_chipselect = ATCSPI_MAX_CS_NUM;
 	host->mem_ops = &atcspi_mem_ops;
-	host->mem_caps = &atcspi_mem_caps;
 	host->max_speed_hz = spi->sclk_rate;
 }
 

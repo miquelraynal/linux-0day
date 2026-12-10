@@ -626,7 +626,6 @@ static const struct spi_controller_mem_ops zynq_qspi_mem_ops = {
 
 static const struct spi_controller_mem_caps zynq_qspi_mem_caps = {
 	.per_op_freq = true,
-	.dummy_cycles = true,
 };
 
 /**

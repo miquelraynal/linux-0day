@@ -70,12 +70,6 @@
 
 #define SPI_MEM_OP_NO_ADDR	{ }
 
-#define SPI_MEM_OP_DUMMY(__nbytes, __buswidth)			\
-	{							\
-		.nbytes = __nbytes,				\
-		.buswidth = __buswidth,				\
-	}
-
 #define SPI_MEM_OP_DUMMY_CYCLES(__ncycles)			\
 	{							\
 		.ncycles = __ncycles,				\
@@ -85,13 +79,6 @@
 	{							\
 		.nmodecycles = __nmodecycles,			\
 		.ncycles = __ncycles,				\
-	}
-
-#define SPI_MEM_DTR_OP_DUMMY(__nbytes, __buswidth)		\
-	{							\
-		.nbytes = __nbytes,				\
-		.buswidth = __buswidth,				\
-		.dtr = true,					\
 	}
 
 #define SPI_MEM_OP_NO_DUMMY	{ }
@@ -171,13 +158,7 @@ enum spi_mem_data_dir {
  *		       width and transfer rate.
  * @dummy.ncycles: number of dummy clock cycles to insert after an opcode or
  *		   address. Can be zero if the operation does not require
- *		   dummy cycles. Mutually exclusive with @dummy.nbytes.
- * @dummy.nbytes: transitional legacy number of dummy bytes to send after an
- *		  opcode or address. Mutually exclusive with @dummy.ncycles.
- * @dummy.buswidth: transitional legacy number of IO lanes used during the
- *		    dummy byte phase; only valid with @dummy.nbytes.
- * @dummy.dtr: transitional legacy DTR setting for the dummy byte phase; only
- *	       valid with @dummy.nbytes.
+ *		   dummy cycles.
  * @data: the data attributes
  * @data.buswidth: number of IO lanes used to send/receive the data
  * @data.dtr: whether the data should be sent in DTR mode or not
@@ -214,10 +195,6 @@ struct spi_mem_op {
 	struct {
 		u8 ncycles;
 		u8 nmodecycles;
-		u8 nbytes;
-		u8 buswidth;
-		u8 dtr : 1;
-		u8 __pad : 7;
 	} dummy;
 
 	struct {
@@ -431,10 +408,6 @@ struct spi_controller_mem_ops {
  *               connected NAND/NOR memory in a kernel panic context
  * @dqs: The controller can use the DQS signal provided by the memory
  * @mode_cycles: The controller can drive mode bits separately from dummy cycles
- * @dummy_cycles: Transitional capability for controllers that program exact
- *                dummy clock cycles. The core converts legacy @dummy.nbytes
- *                for them, and converts @dummy.ncycles to whole dummy bytes
- *                for controllers without this capability.
  */
 struct spi_controller_mem_caps {
 	bool dtr;
@@ -446,7 +419,6 @@ struct spi_controller_mem_caps {
 	bool panic_write;
 	bool dqs;
 	bool mode_cycles;
-	bool dummy_cycles;
 };
 
 #define spi_mem_controller_is_capable(ctlr, cap)	\

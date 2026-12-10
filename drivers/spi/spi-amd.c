@@ -784,7 +784,6 @@ static const struct spi_controller_mem_ops amd_spi_mem_ops = {
 
 static const struct spi_controller_mem_caps amd_spi_mem_caps = {
 	.per_op_freq = true,
-	.dummy_cycles = true,
 };
 
 static int amd_spi_host_transfer(struct spi_controller *host,

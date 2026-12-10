@@ -572,7 +572,6 @@ static const struct spi_controller_mem_ops nuvoton_qspi_mem_ops = {
 static const struct spi_controller_mem_caps nuvoton_qspi_mem_caps = {
 	.per_op_freq = true,
 	.dtr = true,
-	.dummy_cycles = true,
 };
 
 static int nuvoton_qspi_transfer_one(struct spi_controller *ctlr,

@@ -603,7 +603,6 @@ static const struct spi_controller_mem_ops rockchip_sfc_mem_ops = {
 
 static const struct spi_controller_mem_caps rockchip_sfc_mem_caps = {
 	.per_op_freq = true,
-	.dummy_cycles = true,
 };
 
 static irqreturn_t rockchip_sfc_irq_handler(int irq, void *dev_id)

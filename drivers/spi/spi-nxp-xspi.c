@@ -1342,7 +1342,6 @@ static const struct spi_controller_mem_caps nxp_xspi_mem_caps = {
 	.dtr = true,
 	.per_op_freq = true,
 	.swap16 = true,
-	.dummy_cycles = true,
 	.mode_cycles = true,
 };
 

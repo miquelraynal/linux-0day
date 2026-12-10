@@ -831,15 +831,8 @@ static bool cdns_xspi_supports_op(struct spi_mem *mem,
 }
 
 static const struct spi_controller_mem_caps cadence_xspi_mem_caps = {
-	.dummy_cycles = true,
 	.mode_cycles = true,
 };
-
-#ifdef CONFIG_64BIT
-static const struct spi_controller_mem_caps marvell_xspi_mem_caps = {
-	.dummy_cycles = true,
-};
-#endif
 
 static const struct spi_controller_mem_ops cadence_xspi_mem_ops = {
 	.supports_op = cdns_xspi_supports_op,
@@ -1457,7 +1450,7 @@ static int cdns_xspi_probe(struct platform_device *pdev)
 #ifdef CONFIG_64BIT
 	if (cdns_xspi->driver_data->mrvl_hw_overlay) {
 		host->mem_ops = &marvell_xspi_mem_ops;
-		host->mem_caps = &marvell_xspi_mem_caps;
+		host->mem_caps = NULL;
 		host->transfer_one_message = cdns_xspi_transfer_one_message_b0;
 		cdns_xspi->sdma_handler = &marvell_xspi_sdma_handle;
 		cdns_xspi->set_interrupts_handler = &marvell_xspi_set_interrupts;

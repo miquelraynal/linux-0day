@@ -678,7 +678,6 @@ static const struct spi_controller_mem_ops ti_qspi_mem_ops = {
 
 static const struct spi_controller_mem_caps ti_qspi_mem_caps = {
 	.per_op_freq = true,
-	.dummy_cycles = true,
 };
 
 static int ti_qspi_start_transfer_one(struct spi_controller *host,

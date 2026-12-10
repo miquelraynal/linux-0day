@@ -696,10 +696,6 @@ static int npcm_fiu_setup(struct spi_device *spi)
 	return 0;
 }
 
-static const struct spi_controller_mem_caps npcm_fiu_mem_caps = {
-	.dummy_cycles = true,
-};
-
 static const struct spi_controller_mem_ops npcm_fiu_mem_ops = {
 	.exec_op = npcm_fiu_exec_op,
 	.supports_op = npcm_fiu_supports_op,
@@ -770,7 +766,6 @@ static int npcm_fiu_probe(struct platform_device *pdev)
 	ctrl->setup = npcm_fiu_setup;
 	ctrl->bus_num = -1;
 	ctrl->mem_ops = &npcm_fiu_mem_ops;
-	ctrl->mem_caps = &npcm_fiu_mem_caps;
 	ctrl->num_chipselect = fiu->info->max_cs;
 
 	return devm_spi_register_controller(dev, ctrl);

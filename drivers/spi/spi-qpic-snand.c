@@ -1569,7 +1569,6 @@ static const struct spi_controller_mem_ops qcom_spi_mem_ops = {
 
 static const struct spi_controller_mem_caps qcom_spi_mem_caps = {
 	.ecc = true,
-	.dummy_cycles = true,
 };
 
 static int qcom_spi_probe(struct platform_device *pdev)

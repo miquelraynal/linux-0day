@@ -1462,13 +1462,11 @@ static void dw_spi_hw_init(struct device *dev, struct dw_spi *dws)
 
 static const struct spi_controller_mem_caps dw_spi_mem_caps = {
 	.per_op_freq = true,
-	.dummy_cycles = true,
 };
 
 static const struct spi_controller_mem_caps dw_spi_ddr_mem_caps = {
 	.per_op_freq = true,
 	.dtr = true,
-	.dummy_cycles = true,
 };
 
 int dw_spi_add_controller(struct device *dev, struct dw_spi *dws)

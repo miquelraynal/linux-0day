@@ -1306,7 +1306,6 @@ static const struct spi_controller_mem_ops mtk_snand_mem_ops = {
 
 static const struct spi_controller_mem_caps mtk_snand_mem_caps = {
 	.ecc = true,
-	.dummy_cycles = true,
 };
 
 static void mtk_unregister_ecc_engine(void *data)

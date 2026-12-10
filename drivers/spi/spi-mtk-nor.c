@@ -785,10 +785,6 @@ static size_t mtk_max_msg_size(struct spi_device *spi)
 	return MTK_NOR_PRG_MAX_SIZE;
 }
 
-static const struct spi_controller_mem_caps mtk_nor_mem_caps = {
-	.dummy_cycles = true,
-};
-
 static const struct spi_controller_mem_ops mtk_nor_mem_ops = {
 	.adjust_op_size = mtk_nor_adjust_op_size,
 	.supports_op = mtk_nor_supports_op,
@@ -864,7 +860,6 @@ static int mtk_nor_probe(struct platform_device *pdev)
 	ctlr->bits_per_word_mask = SPI_BPW_MASK(8);
 	ctlr->max_message_size = mtk_max_msg_size;
 	ctlr->mem_ops = &mtk_nor_mem_ops;
-	ctlr->mem_caps = &mtk_nor_mem_caps;
 	ctlr->mode_bits = SPI_RX_DUAL | SPI_RX_QUAD | SPI_TX_DUAL | SPI_TX_QUAD;
 	ctlr->num_chipselect = 1;
 	ctlr->setup = mtk_nor_setup;

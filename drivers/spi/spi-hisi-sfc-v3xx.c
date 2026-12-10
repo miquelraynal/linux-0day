@@ -372,10 +372,6 @@ static int hisi_sfc_v3xx_exec_op(struct spi_mem *mem,
 	return hisi_sfc_v3xx_generic_exec_op(host, op, chip_select);
 }
 
-static const struct spi_controller_mem_caps hisi_sfc_v3xx_mem_caps = {
-	.dummy_cycles = true,
-};
-
 static const struct spi_controller_mem_ops hisi_sfc_v3xx_mem_ops = {
 	.adjust_op_size = hisi_sfc_v3xx_adjust_op_size,
 	.supports_op = hisi_sfc_v3xx_supports_op,
@@ -483,7 +479,6 @@ static int hisi_sfc_v3xx_probe(struct platform_device *pdev)
 	ctlr->bus_num = -1;
 	ctlr->num_chipselect = 1;
 	ctlr->mem_ops = &hisi_sfc_v3xx_mem_ops;
-	ctlr->mem_caps = &hisi_sfc_v3xx_mem_caps;
 
 	/*
 	 * The address mode of the controller is either 3 or 4,

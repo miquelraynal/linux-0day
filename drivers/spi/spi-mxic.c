@@ -580,7 +580,6 @@ static const struct spi_controller_mem_caps mxic_spi_mem_caps = {
 	.ecc = true,
 	.swap16 = true,
 	.per_op_freq = true,
-	.dummy_cycles = true,
 };
 
 static void mxic_spi_set_cs(struct spi_device *spi, bool lvl)

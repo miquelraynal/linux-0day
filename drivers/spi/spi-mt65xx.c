@@ -1176,7 +1176,6 @@ static const struct spi_controller_mem_ops mtk_spi_mem_ops = {
 
 static const struct spi_controller_mem_caps mtk_spi_mem_caps = {
 	.per_op_freq = true,
-	.dummy_cycles = true,
 };
 
 static int mtk_spi_probe(struct platform_device *pdev)
