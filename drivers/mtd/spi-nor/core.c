@@ -91,9 +91,6 @@ void spi_nor_spimem_setup_op(const struct spi_nor *nor,
 	if (op->addr.nbytes)
 		op->addr.buswidth = spi_nor_get_protocol_addr_nbits(proto);
 
-	if (op->dummy.nbytes || op->dummy.ncycles)
-		op->dummy.buswidth = spi_nor_get_protocol_addr_nbits(proto);
-
 	if (op->data.nbytes)
 		op->data.buswidth = spi_nor_get_protocol_data_nbits(proto);
 
@@ -106,7 +103,6 @@ void spi_nor_spimem_setup_op(const struct spi_nor *nor,
 		 */
 		op->cmd.dtr = true;
 		op->addr.dtr = true;
-		op->dummy.dtr = true;
 		op->data.dtr = true;
 
 		ext = spi_nor_get_cmd_ext(nor, op);
