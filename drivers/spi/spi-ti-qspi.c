@@ -575,6 +575,11 @@ static int ti_qspi_adjust_op_size(struct spi_mem *mem, struct spi_mem_op *op)
 {
 	struct ti_qspi *qspi = spi_controller_get_devdata(mem->spi->controller);
 	size_t max_len;
+	int dummy_nbytes;
+
+	dummy_nbytes = spi_mem_compat_data_dummy_nbytes(op);
+	if (dummy_nbytes < 0)
+		return dummy_nbytes;
 
 	if (op->data.dir == SPI_MEM_DATA_IN) {
 		if (op->addr.val < qspi->mmap_size) {
@@ -591,7 +596,7 @@ static int ti_qspi_adjust_op_size(struct spi_mem *mem, struct spi_mem_op *op)
 			 * Adjust size to comply with the QSPI max frame length.
 			 */
 			max_len = QSPI_FRAME;
-			max_len -= 1 + op->addr.nbytes + op->dummy.nbytes;
+			max_len -= 1 + op->addr.nbytes + dummy_nbytes;
 			op->data.nbytes = min((size_t) op->data.nbytes,
 					      max_len);
 		}
@@ -626,7 +631,7 @@ static int ti_qspi_exec_mem_op(struct spi_mem *mem,
 		ti_qspi_enable_memory_map(mem->spi);
 	}
 	ti_qspi_setup_mmap_read(mem->spi, op->cmd.opcode, op->data.buswidth,
-				op->addr.nbytes, op->dummy.nbytes);
+				op->addr.nbytes, spi_mem_compat_data_dummy_nbytes(op));
 
 	if (qspi->rx_chan) {
 		struct sg_table sgt;
@@ -659,7 +664,7 @@ static bool ti_qspi_supports_op(struct spi_mem *mem,
 	if (!spi_mem_default_supports_op(mem, op))
 		return false;
 
-	if (op->dummy.nbytes && op->dummy.buswidth != op->data.buswidth)
+	if (spi_mem_compat_data_dummy_nbytes(op) < 0)
 		return false;
 
 	return true;
@@ -673,6 +678,7 @@ static const struct spi_controller_mem_ops ti_qspi_mem_ops = {
 
 static const struct spi_controller_mem_caps ti_qspi_mem_caps = {
 	.per_op_freq = true,
+	.dummy_cycles = true,
 };
 
 static int ti_qspi_start_transfer_one(struct spi_controller *host,
