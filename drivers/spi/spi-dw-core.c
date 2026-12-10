@@ -703,17 +703,7 @@ static int dw_spi_adjust_mem_op_size(struct spi_mem *mem, struct spi_mem_op *op)
 
 static u32 dw_spi_enh_wait_cycles(const struct spi_mem_op *op)
 {
-	u32 wait_c;
-
-	if (!op->dummy.nbytes || !op->dummy.buswidth)
-		return 0;
-
-	wait_c = op->dummy.nbytes * BITS_PER_BYTE / op->dummy.buswidth;
-	/* DTR transfers two bits per clock on each line. */
-	if (op->dummy.dtr)
-		wait_c >>= 1;
-
-	return wait_c;
+	return op->dummy.ncycles;
 }
 
 /*
@@ -735,12 +725,6 @@ static bool dw_spi_supports_enh_ddr_op(const struct spi_mem_op *op)
 	    (!op->addr.dtr || op->addr.buswidth != op->data.buswidth))
 		return false;
 
-	/* WAIT_CYCLES counts full clock cycles. */
-	if (op->dummy.nbytes &&
-	    (!op->dummy.dtr || !op->dummy.buswidth ||
-	     (op->dummy.nbytes * BITS_PER_BYTE / op->dummy.buswidth) % 2))
-		return false;
-
 	return true;
 }
 
@@ -760,14 +744,10 @@ static bool dw_spi_supports_enh_mem_op(struct spi_mem *mem,
 	    op->cmd.buswidth != op->data.buswidth)
 		return false;
 
-	if (op->dummy.nbytes && !op->dummy.buswidth)
+	if (spi_mem_op_is_dtr(op) && !dw_spi_supports_enh_ddr_op(op))
 		return false;
 
-	if ((op->cmd.dtr || op->addr.dtr || op->dummy.dtr || op->data.dtr) &&
-	    !dw_spi_supports_enh_ddr_op(op))
-		return false;
-
-	if (op->dummy.nbytes != 0 && op->data.dir == SPI_MEM_DATA_OUT)
+	if (op->dummy.ncycles && op->data.dir == SPI_MEM_DATA_OUT)
 		return false;
 
 	if (dw_spi_enh_wait_cycles(op) > FIELD_MAX(DW_SPI_ENH_CTRLR0_WAIT_CYCLE_MASK))
@@ -784,7 +764,10 @@ static bool dw_spi_supports_mem_op(struct spi_mem *mem,
 				   const struct spi_mem_op *op)
 {
 	if (op->data.buswidth > 1 || op->addr.buswidth > 1 ||
-	    op->dummy.buswidth > 1 || op->cmd.buswidth > 1)
+	    op->cmd.buswidth > 1)
+		return false;
+
+	if (spi_mem_compat_dummy_nbytes(op) < 0)
 		return false;
 
 	return spi_mem_default_supports_op(mem, op);
@@ -792,6 +775,7 @@ static bool dw_spi_supports_mem_op(struct spi_mem *mem,
 
 static int dw_spi_init_mem_buf(struct dw_spi *dws, const struct spi_mem_op *op)
 {
+	int dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
 	unsigned int i, j, len;
 	u8 *out;
 
@@ -799,7 +783,7 @@ static int dw_spi_init_mem_buf(struct dw_spi *dws, const struct spi_mem_op *op)
 	 * Calculate the total length of the EEPROM command transfer and
 	 * either use the pre-allocated buffer or create a temporary one.
 	 */
-	len = op->cmd.nbytes + op->addr.nbytes + op->dummy.nbytes;
+	len = op->cmd.nbytes + op->addr.nbytes + dummy_nbytes;
 	if (op->data.dir == SPI_MEM_DATA_OUT)
 		len += op->data.nbytes;
 
@@ -820,7 +804,7 @@ static int dw_spi_init_mem_buf(struct dw_spi *dws, const struct spi_mem_op *op)
 		out[i] = DW_SPI_GET_BYTE(op->cmd.opcode, op->cmd.nbytes - i - 1);
 	for (j = 0; j < op->addr.nbytes; ++i, ++j)
 		out[i] = DW_SPI_GET_BYTE(op->addr.val, op->addr.nbytes - j - 1);
-	for (j = 0; j < op->dummy.nbytes; ++i, ++j)
+	for (j = 0; j < dummy_nbytes; ++i, ++j)
 		out[i] = 0x0;
 
 	if (op->data.dir == SPI_MEM_DATA_OUT)
@@ -1478,11 +1462,13 @@ static void dw_spi_hw_init(struct device *dev, struct dw_spi *dws)
 
 static const struct spi_controller_mem_caps dw_spi_mem_caps = {
 	.per_op_freq = true,
+	.dummy_cycles = true,
 };
 
 static const struct spi_controller_mem_caps dw_spi_ddr_mem_caps = {
 	.per_op_freq = true,
 	.dtr = true,
+	.dummy_cycles = true,
 };
 
 int dw_spi_add_controller(struct device *dev, struct dw_spi *dws)
