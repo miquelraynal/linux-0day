@@ -332,10 +332,8 @@ static bool rtk_spi_supports_op(struct spi_mem *mem,
 	if (!op->addr.nbytes && op->data.nbytes > 1)
 		return false;
 
-	if (op->dummy.ncycles) {
-		if (op->dummy.buswidth > 1 || op->dummy.ncycles > 7 * BITS_PER_BYTE)
-			return false;
-	}
+	if (op->dummy.ncycles > 7 * BITS_PER_BYTE)
+		return false;
 
 	if (op->data.nbytes != 0 && op->data.buswidth > 2)
 		return false;
