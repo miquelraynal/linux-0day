@@ -52,10 +52,17 @@ static irqreturn_t rtl_snand_irq(int irq, void *data)
 static bool rtl_snand_supports_op(struct spi_mem *mem,
 				  const struct spi_mem_op *op)
 {
+	int dummy_nbytes;
+
 	if (!spi_mem_default_supports_op(mem, op))
 		return false;
 	if (op->cmd.buswidth != 1)
 		return false;
+	if (op->dummy.ncycles) {
+		dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
+		if (dummy_nbytes < 0)
+			return false;
+	}
 	return true;
 }
 
@@ -81,8 +88,17 @@ static int rtl_snand_wait_ready(struct rtl_snand *snand)
 
 static int rtl_snand_xfer_head(struct rtl_snand *snand, int cs, const struct spi_mem_op *op)
 {
+	u8 dummy_buswidth = 0;
+	int dummy_nbytes = 0;
 	int ret;
 	u32 val, len = 0;
+
+	if (op->dummy.ncycles) {
+		dummy_buswidth = spi_mem_compat_dummy_buswidth(op);
+		dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
+		if (dummy_nbytes > sizeof(u32))
+			return -EOPNOTSUPP;
+	}
 
 	rtl_snand_set_cs(snand, cs, true);
 
@@ -127,11 +143,12 @@ static int rtl_snand_xfer_head(struct rtl_snand *snand, int cs, const struct spi
 			return ret;
 	}
 
-	if (op->dummy.nbytes) {
+	if (op->dummy.ncycles) {
 		val = 0;
 
 		ret = regmap_write(snand->regmap, SNAFWCMR,
-				   CMR_WID(op->dummy.buswidth) | CMR_LEN(op->dummy.nbytes));
+				   CMR_WID(dummy_buswidth) |
+				   CMR_LEN(dummy_nbytes));
 		if (ret)
 			return ret;
 
@@ -327,10 +344,10 @@ static int rtl_snand_exec_op(struct spi_mem *mem, const struct spi_mem_op *op)
 	struct rtl_snand *snand = spi_controller_get_devdata(mem->spi->controller);
 	int cs = spi_get_chipselect(mem->spi, 0);
 
-	dev_dbg(snand->dev, "cs %d op cmd %02x %d:%d, dummy %d:%d, addr %08llx@%d:%d, data %d:%d\n",
+	dev_dbg(snand->dev, "cs %d op cmd %02x %d:%d, dummy %u, addr %08llx@%d:%d, data %d:%d\n",
 		cs, op->cmd.opcode,
-		op->cmd.buswidth, op->cmd.nbytes, op->dummy.buswidth,
-		op->dummy.nbytes, op->addr.val, op->addr.buswidth,
+		op->cmd.buswidth, op->cmd.nbytes, op->dummy.ncycles,
+		op->addr.val, op->addr.buswidth,
 		op->addr.nbytes, op->data.buswidth, op->data.nbytes);
 
 	if (rtl_snand_dma_op(op))
@@ -338,6 +355,10 @@ static int rtl_snand_exec_op(struct spi_mem *mem, const struct spi_mem_op *op)
 	else
 		return rtl_snand_xfer(snand, cs, op);
 }
+
+static const struct spi_controller_mem_caps rtl_snand_mem_caps = {
+	.dummy_cycles = true,
+};
 
 static const struct spi_controller_mem_ops rtl_snand_mem_ops = {
 	.supports_op = rtl_snand_supports_op,
@@ -397,6 +418,7 @@ static int rtl_snand_probe(struct platform_device *pdev)
 
 	ctrl->num_chipselect = 2;
 	ctrl->mem_ops = &rtl_snand_mem_ops;
+	ctrl->mem_caps = &rtl_snand_mem_caps;
 	ctrl->bits_per_word_mask = SPI_BPW_MASK(8);
 	ctrl->mode_bits = SPI_RX_DUAL | SPI_RX_QUAD | SPI_TX_DUAL | SPI_TX_QUAD;
 
