@@ -63,6 +63,8 @@ static void rpcif_spi_mem_prepare(struct spi_device *spi_dev,
 static bool rpcif_spi_mem_supports_op(struct spi_mem *mem,
 				      const struct spi_mem_op *op)
 {
+	struct rpcif *rpc = spi_controller_get_devdata(mem->spi->controller);
+
 	if (!spi_mem_default_supports_op(mem, op))
 		return false;
 
@@ -70,6 +72,13 @@ static bool rpcif_spi_mem_supports_op(struct spi_mem *mem,
 	    op->dummy.buswidth > 4 || op->cmd.buswidth > 4 ||
 	    op->addr.nbytes > 4)
 		return false;
+
+	if (rpc->xspi) {
+		if (op->dummy.ncycles > 31)
+			return false;
+	} else if (op->dummy.ncycles > 32) {
+		return false;
+	}
 
 	return true;
 }
