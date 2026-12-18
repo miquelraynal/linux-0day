@@ -387,6 +387,16 @@ static bool nxp_xspi_supports_op(struct spi_mem *mem,
 	struct nxp_xspi *xspi = spi_controller_get_devdata(mem->spi->controller);
 	int ret;
 
+	/*
+	 * The controller only supports a single DTR mode: 8D-8D-8D.
+	 * Reject operations mixing DTR and SDR phases.
+	 */
+	if (spi_mem_op_is_full_dtr(op) && op->cmd.buswidth != 8)
+		return false;
+
+	if (spi_mem_op_uses_mixed_dtr(op))
+		return false;
+
 	ret = nxp_xspi_check_buswidth(xspi, op->cmd.buswidth);
 
 	if (op->addr.nbytes)
@@ -693,7 +703,7 @@ static void nxp_xspi_select_mem(struct nxp_xspi *xspi, struct spi_device *spi,
 				const struct spi_mem_op *op)
 {
 	/* xspi only support one DTR mode: 8D-8D-8D */
-	bool op_is_dtr = op->cmd.dtr && op->addr.dtr && op->dummy.dtr && op->data.dtr;
+	bool op_is_dtr = spi_mem_op_is_full_dtr(op);
 	unsigned long root_clk_rate, rate;
 	uint64_t cs0_top_address;
 	uint64_t cs1_top_address;
