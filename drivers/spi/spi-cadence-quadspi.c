@@ -1512,6 +1512,9 @@ static bool cqspi_supports_mem_op(struct spi_mem *mem,
 		return false;
 	}
 
+	if (op->dummy.ncycles > CQSPI_DUMMY_CLKS_MAX)
+		return false;
+
 	return spi_mem_default_supports_op(mem, op);
 }
 
