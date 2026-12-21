@@ -404,7 +404,7 @@ static bool atcspi_mem_supports_op(struct spi_mem *mem,
 	if (!spi_mem_default_supports_op(mem, op))
 		return false;
 
-	if (dummy_nbytes < 0)
+	if (dummy_nbytes < 0 || dummy_nbytes > 4)
 		return false;
 
 	return true;
