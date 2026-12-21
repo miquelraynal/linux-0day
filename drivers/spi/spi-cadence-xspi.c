@@ -669,16 +669,22 @@ static int cdns_xspi_sdma_handle(struct cdns_xspi_dev *cdns_xspi)
 	return 0;
 }
 
+static unsigned int cdns_xspi_mode_cycles(const struct spi_mem_op *op)
+{
+	u8 buswidth = spi_mem_compat_dummy_buswidth(op);
+	unsigned int cycles = buswidth ? 8 / buswidth : 0;
+
+	return op->dummy.ncycles >= cycles ? cycles : 0;
+}
+
 static int cdns_xspi_send_stig_command(struct cdns_xspi_dev *cdns_xspi,
 				       const struct spi_mem_op *op,
 				       int cs, bool data_phase)
 {
 	u32 cmd_regs[6];
 	u32 cmd_status;
+	unsigned int mode_cycles = cdns_xspi_mode_cycles(op);
 	int ret;
-	u8 mode_buswidth = spi_mem_compat_dummy_buswidth(op);
-	int dummy_cycles = op->dummy.ncycles;
-	int mode_cycles = mode_buswidth ? 8 / mode_buswidth : 0;
 
 	ret = cdns_xspi_set_stig_mode(cdns_xspi);
 	if (ret)
@@ -692,12 +698,7 @@ static int cdns_xspi_send_stig_command(struct cdns_xspi_dev *cdns_xspi,
 	memset(cmd_regs, 0, sizeof(cmd_regs));
 	cmd_regs[1] = CDNS_XSPI_CMD_FLD_P1_INSTR_CMD_1(op, data_phase);
 	cmd_regs[2] = CDNS_XSPI_CMD_FLD_P1_INSTR_CMD_2(op);
-	if (dummy_cycles && mode_cycles && dummy_cycles >= mode_cycles) {
-		cmd_regs[3] = CDNS_XSPI_CMD_FLD_P1_INSTR_CMD_3(op, 1);
-		dummy_cycles -= mode_cycles;
-	} else {
-		cmd_regs[3] = CDNS_XSPI_CMD_FLD_P1_INSTR_CMD_3(op, 0);
-	}
+	cmd_regs[3] = CDNS_XSPI_CMD_FLD_P1_INSTR_CMD_3(op, !!mode_cycles);
 
 	cmd_regs[4] = CDNS_XSPI_CMD_FLD_P1_INSTR_CMD_4(op, cs);
 
@@ -707,7 +708,7 @@ static int cdns_xspi_send_stig_command(struct cdns_xspi_dev *cdns_xspi,
 		cmd_regs[0] = CDNS_XSPI_STIG_DONE_FLAG;
 		cmd_regs[1] = CDNS_XSPI_CMD_FLD_DSEQ_CMD_1(op);
 		cmd_regs[2] = CDNS_XSPI_CMD_FLD_DSEQ_CMD_2(op);
-		cmd_regs[3] = CDNS_XSPI_CMD_FLD_DSEQ_CMD_3(op, dummy_cycles);
+		cmd_regs[3] = CDNS_XSPI_CMD_FLD_DSEQ_CMD_3(op, op->dummy.ncycles - mode_cycles);
 		cmd_regs[4] = CDNS_XSPI_CMD_FLD_DSEQ_CMD_4(op, cs);
 
 		cdns_xspi->in_buffer = op->data.buf.in;
@@ -761,8 +762,8 @@ static int cdns_xspi_mem_op_execute(struct spi_mem *mem,
 	return ret;
 }
 
-static bool cdns_xspi_supports_op(struct spi_mem *mem,
-				  const struct spi_mem_op *op)
+static bool cdns_xspi_acpi_supports_op(struct spi_mem *mem,
+				       const struct spi_mem_op *op)
 {
 	struct spi_device *spi = mem->spi;
 	struct device *dev = &spi->dev;
@@ -826,8 +827,22 @@ static const struct spi_controller_mem_caps cadence_xspi_mem_caps = {
 	.dummy_cycles = true,
 };
 
+static bool cdns_xspi_supports_op(struct spi_mem *mem,
+				  const struct spi_mem_op *op)
+{
+	unsigned int dummy_cycles = op->dummy.ncycles - cdns_xspi_mode_cycles(op);
+
+	if (dummy_cycles > FIELD_MAX(CDNS_XSPI_CMD_DSEQ_R3_NUM_OF_DUMMY))
+		return false;
+
+	if (IS_ENABLED(CONFIG_ACPI))
+		return cdns_xspi_acpi_supports_op(mem, op);
+
+	return spi_mem_default_supports_op(mem, op);
+}
+
 static const struct spi_controller_mem_ops cadence_xspi_mem_ops = {
-	.supports_op = PTR_IF(IS_ENABLED(CONFIG_ACPI), cdns_xspi_supports_op),
+	.supports_op = cdns_xspi_supports_op,
 	.exec_op = cdns_xspi_mem_op_execute,
 	.adjust_op_size = cdns_xspi_adjust_mem_op_size,
 };
@@ -1142,7 +1157,7 @@ static int marvell_xspi_sdma_handle(struct cdns_xspi_dev *cdns_xspi)
 }
 
 static const struct spi_controller_mem_ops marvell_xspi_mem_ops = {
-	.supports_op = PTR_IF(IS_ENABLED(CONFIG_ACPI), cdns_xspi_supports_op),
+	.supports_op = cdns_xspi_supports_op,
 	.exec_op = marvell_xspi_mem_op_execute,
 	.adjust_op_size = cdns_xspi_adjust_mem_op_size,
 };
