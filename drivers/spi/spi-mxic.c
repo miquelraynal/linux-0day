@@ -494,6 +494,9 @@ static bool mxic_spi_mem_supports_op(struct spi_mem *mem,
 	if (op->addr.nbytes > 7)
 		return false;
 
+	if (op->dummy.ncycles > FIELD_MAX(OP_DUMMY_CYC_MASK))
+		return false;
+
 	return spi_mem_default_supports_op(mem, op);
 }
 
