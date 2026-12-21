@@ -8,6 +8,7 @@
  *	   Jon Lin <Jon.lin@rock-chips.com>
  */
 
+#include <linux/bitfield.h>
 #include <linux/bitops.h>
 #include <linux/clk.h>
 #include <linux/completion.h>
@@ -137,6 +138,7 @@
 #define SFC_CMD				0x100
 #define  SFC_CMD_IDX_SHIFT		0
 #define  SFC_CMD_DUMMY_SHIFT		8
+#define  SFC_CMD_DUMMY_MASK		GENMASK(11, 8)
 #define  SFC_CMD_DIR_SHIFT		12
 #define  SFC_CMD_DIR_RD			0
 #define  SFC_CMD_DIR_WR			1
@@ -576,6 +578,9 @@ static bool rockchip_sfc_supports_mem_op(struct spi_mem *mem,
 					 const struct spi_mem_op *op)
 {
 	if (spi_mem_compat_dummy_nbytes(op) < 0)
+		return false;
+
+	if (op->dummy.ncycles > FIELD_MAX(SFC_CMD_DUMMY_MASK))
 		return false;
 
 	return spi_mem_default_supports_op(mem, op);
