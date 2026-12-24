@@ -551,6 +551,15 @@ static void npcm_fiux_set_direct_rd(struct npcm_fiu_spi *fiu)
 			   rx_dummy << NPCM_FIU_DRD_DBW_SHIFT);
 }
 
+static bool npcm_fiu_supports_op(struct spi_mem *mem,
+				 const struct spi_mem_op *op)
+{
+	if (spi_mem_compat_dummy_nbytes(op) < 0)
+		return false;
+
+	return spi_mem_default_supports_op(mem, op);
+}
+
 static int npcm_fiu_exec_op(struct spi_mem *mem, const struct spi_mem_op *op)
 {
 	struct npcm_fiu_spi *fiu =
@@ -560,9 +569,6 @@ static int npcm_fiu_exec_op(struct spi_mem *mem, const struct spi_mem_op *op)
 	u8 *buf;
 
 	if (fiu->spix_mode || op->addr.nbytes > 4)
-		return -EOPNOTSUPP;
-
-	if (spi_mem_compat_dummy_nbytes(op) < 0)
 		return -EOPNOTSUPP;
 
 	if (fiu->clkrate != chip->clkrate) {
@@ -696,6 +702,7 @@ static const struct spi_controller_mem_caps npcm_fiu_mem_caps = {
 
 static const struct spi_controller_mem_ops npcm_fiu_mem_ops = {
 	.exec_op = npcm_fiu_exec_op,
+	.supports_op = npcm_fiu_supports_op,
 	.dirmap_create = npcm_fiu_dirmap_create,
 	.dirmap_read = npcm_fiu_direct_read,
 	.dirmap_write = npcm_fiu_direct_write,
