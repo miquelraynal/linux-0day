@@ -381,6 +381,25 @@ static int nxp_xspi_check_buswidth(struct nxp_xspi *xspi, u8 width)
 	return (is_power_of_2(width) && width <= 8) ? 0 : -EOPNOTSUPP;
 }
 
+static u8 nxp_xspi_mode_instr(const struct spi_mem_op *op)
+{
+	unsigned int nbits = op->dummy.nmodecycles * op->addr.buswidth;
+
+	if (op->addr.dtr)
+		nbits *= 2;
+
+	switch (nbits) {
+	case 2:
+		return op->addr.dtr ? LUT_MODE2_DDR : LUT_MODE2_SDR;
+	case 4:
+		return op->addr.dtr ? LUT_MODE4_DDR : LUT_MODE4_SDR;
+	case 8:
+		return op->addr.dtr ? LUT_MODE8_DDR : LUT_MODE8_SDR;
+	default:
+		return 0;
+	}
+}
+
 static bool nxp_xspi_supports_op(struct spi_mem *mem,
 				 const struct spi_mem_op *op)
 {
@@ -412,6 +431,9 @@ static bool nxp_xspi_supports_op(struct spi_mem *mem,
 	 * The number of address bytes should be equal to or less than 4 bytes.
 	 */
 	if (op->addr.nbytes > 4)
+		return false;
+
+	if (op->dummy.nmodecycles && !nxp_xspi_mode_instr(op))
 		return false;
 
 	/* Max 64 dummy clock cycles supported */
@@ -459,6 +481,12 @@ static void nxp_xspi_prepare_lut(struct nxp_xspi *xspi,
 					      LUT_ADDR_DDR : LUT_ADDR_SDR,
 					      LUT_PAD(op->addr.buswidth),
 					      op->addr.nbytes * 8);
+		lutidx++;
+	}
+
+	if (op->dummy.nmodecycles) {
+		lutval[lutidx / 2] |= LUT_DEF(lutidx, nxp_xspi_mode_instr(op),
+					      LUT_PAD(op->addr.buswidth), 0);
 		lutidx++;
 	}
 
@@ -1315,6 +1343,7 @@ static const struct spi_controller_mem_caps nxp_xspi_mem_caps = {
 	.per_op_freq = true,
 	.swap16 = true,
 	.dummy_cycles = true,
+	.mode_cycles = true,
 };
 
 static void nxp_xspi_cleanup(void *data)
