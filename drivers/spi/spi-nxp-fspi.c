@@ -532,6 +532,27 @@ static int nxp_fspi_check_buswidth(struct nxp_fspi *f, u8 width)
 	return -ENOTSUPP;
 }
 
+static u8 nxp_fspi_mode_instr(const struct spi_mem_op *op)
+{
+	unsigned int nbits = op->dummy.nmodecycles * op->addr.buswidth;
+
+	if (op->addr.dtr)
+		nbits *= 2;
+
+	switch (nbits) {
+	case 1:
+		return op->addr.dtr ? LUT_MODE_DDR : LUT_MODE;
+	case 2:
+		return op->addr.dtr ? LUT_MODE2_DDR : LUT_MODE2;
+	case 4:
+		return op->addr.dtr ? LUT_MODE4_DDR : LUT_MODE4;
+	case 8:
+		return op->addr.dtr ? LUT_MODE8_DDR : LUT_MODE8;
+	default:
+		return 0;
+	}
+}
+
 static bool nxp_fspi_supports_op(struct spi_mem *mem,
 				 const struct spi_mem_op *op)
 {
@@ -571,6 +592,9 @@ static bool nxp_fspi_supports_op(struct spi_mem *mem,
 	 * of assigned address space.
 	 */
 	if (op->addr.val >= f->memmap_phy_size)
+		return false;
+
+	if (op->dummy.nmodecycles && !nxp_fspi_mode_instr(op))
 		return false;
 
 	/*
@@ -663,6 +687,12 @@ static void nxp_fspi_prepare_lut(struct nxp_fspi *f,
 		lutval[lutidx / 2] |= LUT_DEF(lutidx, op->addr.dtr ? LUT_ADDR_DDR : LUT_ADDR,
 					      LUT_PAD(op->addr.buswidth),
 					      op->addr.nbytes * 8);
+		lutidx++;
+	}
+
+	if (op->dummy.nmodecycles) {
+		lutval[lutidx / 2] |= LUT_DEF(lutidx, nxp_fspi_mode_instr(op),
+					      LUT_PAD(op->addr.buswidth), 0);
 		lutidx++;
 	}
 
@@ -1387,12 +1417,14 @@ static const struct spi_controller_mem_caps nxp_fspi_mem_caps = {
 	.swap16 = false,
 	.per_op_freq = true,
 	.dummy_cycles = true,
+	.mode_cycles = true,
 };
 
 static const struct spi_controller_mem_caps nxp_fspi_mem_caps_disable_dtr = {
 	.dtr = false,
 	.per_op_freq = true,
 	.dummy_cycles = true,
+	.mode_cycles = true,
 };
 
 static void nxp_fspi_cleanup(void *data)
