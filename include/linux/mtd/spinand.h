@@ -237,6 +237,13 @@
 		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 1),			\
 		   SPI_MEM_OP_MAX_FREQ(freq))
 
+#define SPINAND_CONT_READ_FROM_CACHE_1S_1D_2D_OP(ncycles, buf, len, freq) \
+	SPI_MEM_OP(SPI_MEM_OP_CMD(0x3d, 1),				\
+		   SPI_MEM_DTR_OP_ADDR(1, 0, 1),			\
+		   SPI_MEM_OP_DUMMY_CYCLES((ncycles) - 4 + BUILD_BUG_ON_ZERO((ncycles) < 4)), \
+		   SPI_MEM_DTR_OP_DATA_IN(len, buf, 2),		\
+		   SPI_MEM_OP_MAX_FREQ(freq))
+
 #define SPINAND_CONT_READ_FROM_CACHE_1S_1S_2S_OP(ncycles, buf, len, freq) \
 	SPI_MEM_OP(SPI_MEM_OP_CMD(0x3b, 1),				\
 		   SPI_MEM_OP_ADDR(1, 0, 1),				\
