@@ -1190,7 +1190,14 @@ static int bcm_qspi_mspi_exec_mem_op(struct spi_device *spi,
 static bool bcm_qspi_supports_op(struct spi_mem *mem,
 				 const struct spi_mem_op *op)
 {
-	if (spi_mem_compat_dummy_nbytes(op) < 0)
+	int dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
+
+	if (dummy_nbytes < 0)
+		return false;
+
+	/* cmd[] holds 1 opcode + 4 address + 1 dummy byte at most */
+	if (!op->data.nbytes || !op->addr.nbytes || op->addr.nbytes > 4 ||
+	    dummy_nbytes > 1 || op->data.dir != SPI_MEM_DATA_IN)
 		return false;
 
 	return spi_mem_default_supports_op(mem, op);
@@ -1207,12 +1214,6 @@ static int bcm_qspi_exec_mem_op(struct spi_mem *mem,
 	u_char *buf;
 
 	dummy_nbytes = spi_mem_compat_dummy_nbytes(op);
-
-	/* cmd[] holds 1 opcode + 4 address + 1 dummy byte at most */
-	if (!op->data.nbytes || !op->addr.nbytes || op->addr.nbytes > 4 ||
-	    dummy_nbytes > 1 ||
-	    op->data.dir != SPI_MEM_DATA_IN)
-		return -EOPNOTSUPP;
 
 	buf = op->data.buf.in;
 	addr = op->addr.val;
