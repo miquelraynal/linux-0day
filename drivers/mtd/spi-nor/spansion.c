@@ -193,6 +193,7 @@ static int cypress_nor_set_memlat(struct spi_nor *nor, u64 addr)
 		return ret;
 
 	nor->read_dummy = 24;
+	nor->read_mode_clocks = 0;
 
 	return 0;
 }

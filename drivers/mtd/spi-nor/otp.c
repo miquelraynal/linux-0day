@@ -36,7 +36,7 @@
  */
 int spi_nor_otp_read_secr(struct spi_nor *nor, loff_t addr, size_t len, u8 *buf)
 {
-	u8 addr_nbytes, read_opcode, read_dummy;
+	u8 addr_nbytes, read_opcode, read_dummy, read_mode_clocks;
 	struct spi_mem_dirmap_desc *rdesc;
 	enum spi_nor_protocol read_proto;
 	int ret;
@@ -44,11 +44,13 @@ int spi_nor_otp_read_secr(struct spi_nor *nor, loff_t addr, size_t len, u8 *buf)
 	read_opcode = nor->read_opcode;
 	addr_nbytes = nor->addr_nbytes;
 	read_dummy = nor->read_dummy;
+	read_mode_clocks = nor->read_mode_clocks;
 	read_proto = nor->read_proto;
 	rdesc = nor->dirmap.rdesc;
 
 	nor->read_opcode = SPINOR_OP_RSECR;
 	nor->read_dummy = 8;
+	nor->read_mode_clocks = 0;
 	nor->read_proto = SNOR_PROTO_1_1_1;
 	nor->dirmap.rdesc = NULL;
 
@@ -57,6 +59,7 @@ int spi_nor_otp_read_secr(struct spi_nor *nor, loff_t addr, size_t len, u8 *buf)
 	nor->read_opcode = read_opcode;
 	nor->addr_nbytes = addr_nbytes;
 	nor->read_dummy = read_dummy;
+	nor->read_mode_clocks = read_mode_clocks;
 	nor->read_proto = read_proto;
 	nor->dirmap.rdesc = rdesc;
 

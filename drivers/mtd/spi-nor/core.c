@@ -202,7 +202,8 @@ static ssize_t spi_nor_spimem_read_data(struct spi_nor *nor, loff_t from,
 	struct spi_mem_op op =
 		SPI_MEM_OP(SPI_MEM_OP_CMD(nor->read_opcode, 0),
 			   SPI_MEM_OP_ADDR(nor->addr_nbytes, from, 0),
-			   SPI_MEM_OP_DUMMY_CYCLES(nor->read_dummy),
+			   SPI_MEM_OP_MODE_CYCLES(nor->read_mode_clocks,
+						  nor->read_dummy - nor->read_mode_clocks),
 			   SPI_MEM_OP_DATA_IN(len, buf, 0));
 	bool usebouncebuf;
 	ssize_t nbytes;
@@ -2240,7 +2241,10 @@ static int spi_nor_spimem_check_readop(struct spi_nor *nor,
 
 	spi_nor_spimem_setup_op(nor, &op, read->proto);
 
-	op.dummy.ncycles = read->num_mode_clocks + read->num_wait_states;
+	if (spi_mem_supports_mode_cycles(nor->spimem))
+		op.dummy.nmodecycles = read->num_mode_clocks;
+	op.dummy.ncycles = read->num_mode_clocks + read->num_wait_states -
+			   op.dummy.nmodecycles;
 
 	return spi_nor_spimem_check_read_pp_op(nor, &op);
 }
@@ -2378,17 +2382,10 @@ static int spi_nor_select_read(struct spi_nor *nor,
 	nor->read_opcode = read->opcode;
 	nor->read_proto = read->proto;
 
-	/*
-	 * In the SPI NOR framework, we don't need to make the difference
-	 * between mode clock cycles and wait state clock cycles.
-	 * Indeed, the value of the mode clock cycles is used by a QSPI
-	 * flash memory to know whether it should enter or leave its 0-4-4
-	 * (Continuous Read / XIP) mode.
-	 * eXecution In Place is out of the scope of the mtd sub-system.
-	 * Hence we choose to merge both mode and wait state clock cycles
-	 * into the so called dummy clock cycles.
-	 */
+	/* Keep the total for controllers that cannot drive mode bits. */
 	nor->read_dummy = read->num_mode_clocks + read->num_wait_states;
+	nor->read_mode_clocks = nor->spimem && spi_mem_supports_mode_cycles(nor->spimem) ?
+				read->num_mode_clocks : 0;
 	return 0;
 }
 
@@ -3481,7 +3478,9 @@ static int spi_nor_create_read_dirmap(struct spi_nor *nor)
 		.op_tmpl = &info.primary_op_tmpl,
 		.primary_op_tmpl = SPI_MEM_OP(SPI_MEM_OP_CMD(nor->read_opcode, 0),
 					      SPI_MEM_OP_ADDR(nor->addr_nbytes, 0, 0),
-					      SPI_MEM_OP_DUMMY_CYCLES(nor->read_dummy),
+					      SPI_MEM_OP_MODE_CYCLES(nor->read_mode_clocks,
+								     nor->read_dummy -
+								     nor->read_mode_clocks),
 					      SPI_MEM_OP_DATA_IN(0, NULL, 0)),
 		.offset = 0,
 		.length = nor->params->size,

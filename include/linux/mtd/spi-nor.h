@@ -360,6 +360,8 @@ struct spi_nor_flash_parameter;
  * @erase_opcode:	the opcode for erasing a sector
  * @read_opcode:	the read opcode
  * @read_dummy:		the dummy needed by the read operation
+ * @read_mode_clocks:	mode cycles included in @read_dummy that can be driven
+ *			separately by the SPI memory controller
  * @program_opcode:	the program opcode
  * @sst_write_second:	used by the SST write operation
  * @read_proto:		the SPI protocol for read operations
@@ -398,6 +400,7 @@ struct spi_nor {
 	u8			erase_opcode;
 	u8			read_opcode;
 	u8			read_dummy;
+	u8			read_mode_clocks;
 	u8			program_opcode;
 	enum spi_nor_protocol	read_proto;
 	enum spi_nor_protocol	write_proto;
